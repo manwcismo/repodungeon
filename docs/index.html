@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RepoDungeon · 仓库地牢</title>
+<meta name="description" content="Turn any public GitHub repo into a pixel dungeon: folders are rooms, files are treasure chests. 把 GitHub 仓库变成像素地牢。">
+<style>
+  :root{
+    --bg:#0d0b16; --panel:#17132a; --panel2:#1f1938; --ink:#f2e9d8; --muted:#a99fc4;
+    --gold:#f5c542; --accent:#7ee08a; --danger:#ff7a7a; --line:#3a3160;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;}
+  body{background:
+    radial-gradient(900px 500px at 50% -10%, #2a2150 0%, transparent 60%),
+    repeating-conic-gradient(#100d1e 0% 25%, #0d0b16 0% 50%) 0 0/32px 32px;}
+  header{max-width:1180px;margin:0 auto;padding:22px 16px 6px;text-align:center}
+  h1{margin:0;font-size:clamp(28px,5vw,46px);letter-spacing:2px;color:var(--gold);
+     text-shadow:3px 3px 0 #6b4a00, 6px 6px 0 rgba(0,0,0,.55)}
+  .sub{color:var(--muted);margin:8px 0 0;font-size:14px;line-height:1.6}
+  main{max-width:1180px;margin:0 auto;padding:14px 16px 34px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;
+       background:var(--panel);border:3px solid var(--line);box-shadow:0 4px 0 #000;padding:12px}
+  .bar input{flex:1 1 260px;max-width:420px;background:#0a0814;color:var(--ink);
+    border:3px solid var(--line);padding:11px 12px;font:inherit;font-size:15px;outline:none}
+  .bar input:focus{border-color:var(--gold)}
+  button{background:var(--panel2);color:var(--ink);border:3px solid var(--line);
+    box-shadow:0 4px 0 #000;padding:10px 14px;font:inherit;font-size:14px;cursor:pointer}
+  button:hover{border-color:var(--gold);color:var(--gold)}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+  button.primary{background:#3d2f00;border-color:var(--gold);color:var(--gold)}
+  #status{min-height:22px;text-align:center;color:var(--muted);margin:12px 4px 8px;
+    font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  #status.error{color:var(--danger)}
+  #status.warn{color:var(--gold)}
+  #stats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 10px}
+  .chip{background:var(--panel);border:2px solid var(--line);padding:6px 10px;font-size:13px;color:var(--muted)}
+  .chip b{color:var(--ink)}
+  .stage{position:relative;border:4px solid var(--line);box-shadow:0 6px 0 #000;background:#080612}
+  canvas{display:block;width:100%;height:min(68vh,640px);min-height:380px;image-rendering:pixelated;touch-action:none}
+  .layout{display:grid;grid-template-columns:1fr 290px;gap:14px;align-items:start}
+  @media (max-width:860px){.layout{grid-template-columns:1fr} canvas{height:56vh;min-height:340px}}
+  .side{background:var(--panel);border:3px solid var(--line);box-shadow:0 4px 0 #000;padding:14px}
+  .side h2{margin:0 0 10px;font-size:16px;color:var(--gold);letter-spacing:1px}
+  .side p,.side li{color:var(--muted);font-size:13px;line-height:1.7}
+  .side ul{margin:6px 0;padding-left:18px}
+  #info{word-break:break-all}
+  #info .name{color:var(--ink);font-size:15px}
+  #info a{color:var(--accent)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .legend span{font-size:11px;color:var(--muted);border:2px solid var(--line);padding:3px 6px}
+  .dot{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;border:1px solid #000}
+  .dpad{display:none;position:absolute;right:12px;bottom:12px;width:132px;height:132px;z-index:3}
+  .dpad button{position:absolute;width:44px;height:44px;padding:0;font-size:18px;
+    background:rgba(31,25,56,.88);user-select:none;-webkit-user-select:none;touch-action:none}
+  .dpad .up{left:44px;top:0}.dpad .left{left:0;top:44px}
+  .dpad .right{right:0;top:44px}.dpad .down{left:44px;bottom:0}
+  @media (pointer:coarse){.dpad{display:block}}
+  footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7}
+  kbd{background:#0a0814;border:2px solid var(--line);border-bottom-width:4px;padding:1px 6px;color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚔ RepoDungeon ⚔</h1>
+  <p class="sub">仓库地牢 · Turn any public GitHub repo into a pixel dungeon.<br>
+  文件夹是房间，文件是宝箱。Folders are rooms, files are treasure chests.</p>
+</header>
+
+<main>
+  <div class="bar">
+    <input id="repoInput" type="text" placeholder="owner/repo  例如 manwcismo/langbridge"
+           autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="owner/repo">
+    <button id="loadBtn" class="primary" type="button">🏰 进入地牢 Enter</button>
+    <button id="exampleBtn" type="button">示例 manwcismo/langbridge</button>
+    <button id="mockBtn" type="button">🎮 离线演示 Demo</button>
+    <button id="shareBtn" type="button">🔗 分享链接 Share</button>
+  </div>
+
+  <div id="status" role="status" aria-live="polite"></div>
+  <div id="stats"></div>
+
+  <div class="layout">
+    <div class="stage">
+      <canvas id="game" aria-label="Repo dungeon map"></canvas>
+      <div class="dpad" aria-label="Touch controls">
+        <button type="button" class="up" data-dir="up" aria-label="Up">▲</button>
+        <button type="button" class="left" data-dir="left" aria-label="Left">◀</button>
+        <button type="button" class="right" data-dir="right" aria-label="Right">▶</button>
+        <button type="button" class="down" data-dir="down" aria-label="Down">▼</button>
+      </div>
+    </div>
+
+    <aside class="side">
+      <h2>🧰 宝箱信息 Chest</h2>
+      <div id="info"><p>点地图上的宝箱，看它是什么文件。<br>Click a chest to inspect the file.</p></div>
+      <h2 style="margin-top:18px">🕹 怎么玩 How to play</h2>
+      <ul>
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向键移动小人（手机用右下角按钮）</li>
+        <li>走廊连接父子文件夹，墙外走不出去（简化碰撞）</li>
+        <li>宝箱颜色按文件扩展名区分</li>
+        <li>分享链接带 <code>?repo=owner/repo</code>，打开自动加载</li>
+      </ul>
+      <h2 style="margin-top:18px">🎨 颜色图例 Legend</h2>
+      <div class="legend" id="legend"></div>
+    </aside>
+  </div>
+</main>
+
+<footer>
+  RepoDungeon · MIT © manwcismo · Zero dependencies, pure front-end.<br>
+  Data from the public GitHub API (unauthenticated). Public repos only.
+</footer>
+
+<script>
+"use strict";
+/* ============================================================
+   CORE START — pure dungeon-generation logic.
+   No DOM / no network in here, so tests can extract and run it
+   in Node (see tests/test_dungeon.js).
+   ============================================================ */
+const MAX_ROOMS = 120;        // including the root room
+const MAX_CHESTS = 500;       // files rendered at most
+const MAX_CHESTS_PER_ROOM = 72;
+
+const EXT_COLORS = {
+  js:"#f5c542", mjs:"#f5c542", cjs:"#f5c542", ts:"#4a9eda", tsx:"#4a9eda", jsx:"#f5c542",
+  py:"#7ee08a", rb:"#ff7a7a", go:"#4adeda", rs:"#ff9a4a", java:"#e07a4a", c:"#9ab8ff",
+  h:"#9ab8ff", cpp:"#9ab8ff", cs:"#b48ae0", php:"#8a9ae0", swift:"#ff8a5c", kt:"#b48ae0",
+  html:"#ff6a4a", css:"#4a7ae0", scss:"#e07ab4", json:"#c8c8c8", yml:"#e0d48a", yaml:"#e0d48a",
+  toml:"#e0d48a", md:"#a8e0c8", txt:"#d8d8d8", png:"#e07ae0", jpg:"#e07ae0", jpeg:"#e07ae0",
+  gif:"#e07ae0", svg:"#e07ae0", mp3:"#7ae0d4", mp4:"#7ae0d4", sh:"#8ae08a", lock:"#888888"
+};
+const DEFAULT_CHEST_COLOR = "#c89a5a";
+
+function hashString(str) {
+  let h = 2166136261 >>> 0;
+  const s = String(str == null ? "" : str);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function extOf(name) {
+  const base = String(name || "").split("/").pop() || "";
+  const dot = base.lastIndexOf(".");
+  if (dot <= 0 || dot === base.length - 1) return "";
+  return base.slice(dot + 1).toLowerCase();
+}
+
+function colorForPath(path) {
+  return EXT_COLORS[extOf(path)] || DEFAULT_CHEST_COLOR;
+}
+
+function parseRepoInput(input) {
+  if (typeof input !== "string") return null;
+  let s = input.trim();
+  if (!s) return null;
+  s = s.replace(/^https?:\/\/(www\.)?github\.com\//i, "");
+  s = s.replace(/^github\.com\//i, "");
+  s = s.split(/[?#]/)[0].replace(/\/+$/, "").replace(/\.git$/i, "");
+  const parts = s.split("/").filter(Boolean);
+  if (parts.length !== 2) return null;
+  const owner = parts[0], repo = parts[1];
+  if (!/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(owner)) return null;
+  if (!/^[A-Za-z0-9_.-]+$/.test(repo) || repo === "." || repo === "..") return null;
+  return { owner: owner, repo: repo, full: owner + "/" + repo };
+}
+
+function formatSize(bytes) {
+  if (typeof bytes !== "number" || !isFinite(bytes) || bytes < 0) return "—";
+  if (bytes < 1024) return bytes + " B";
+  const units = ["KB", "MB", "GB"];
+  let v = bytes / 1024, i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + " " + units[i];
+}
+
+function parentPath(path) {
+  const idx = path.lastIndexOf("/");
+  return idx === -1 ? "" : path.slice(0, idx);
+}
+function baseName(path) {
+  const idx = path.lastIndexOf("/");
+  return idx === -1 ? path : path.slice(idx + 1);
+}
+
+/**
+ * Build a dungeon from a GitHub git/trees item list.
+ * treeItems: [{path, type:"tree"|"blob", size?}]
+ * options:   {seedString, rootName}
+ * Deterministic: same input -> identical layout (seeded RNG).
+ * Rooms sit on a grid whose cell is larger than any room, so
+ * rooms never overlap.
+ */
+function buildDungeon(treeItems, options) {
+  options = options || {};
+  const items = (Array.isArray(treeItems) ? treeItems : [])
+    .filter(function (it) {
+      return it && typeof it.path === "string" && it.path &&
+        (it.type === "tree" || it.type === "blob");
+    })
+    .slice()
+    .sort(function (a, b) { return a.path < b.path ? -1 : (a.path > b.path ? 1 : 0); });
+
+  const folders = items.filter(function (it) { return it.type === "tree"; });
+  const files = items.filter(function (it) { return it.type === "blob"; });
+
+  const shownFolders = folders.slice(0, MAX_ROOMS - 1);
+  const shownFiles = files.slice(0, MAX_CHESTS);
+
+  const rooms = [];
+  const roomByPath = Object.create(null);
+  function addRoom(path, name) {
+    const room = { path: path, name: name, files: [], x: 0, y: 0, w: 0, h: 0, cx: 0, cy: 0 };
+    rooms.push(room);
+    roomByPath[path] = room;
+    return room;
+  }
+  const root = addRoom("", options.rootName || "root");
+  shownFolders.forEach(function (f) { addRoom(f.path, baseName(f.path)); });
+
+  let orphanFiles = 0;
+  shownFiles.forEach(function (f) {
+    const parent = parentPath(f.path);
+    const room = roomByPath[parent];
+    if (room) room.files.push(f);
+    else { root.files.push(f); orphanFiles++; }
+  });
+
+  // Room sizes from (capped) chest counts.
+  let overflowFiles = 0;
+  let maxRoomW = 0, maxRoomH = 0;
+  rooms.forEach(function (room) {
+    const count = Math.min(room.files.length, MAX_CHESTS_PER_ROOM);
+    overflowFiles += room.files.length - count;
+    room.shownCount = count;
+    const cols = count === 0 ? 4 :
+      Math.min(11, Math.max(4, Math.ceil(Math.sqrt(count * 1.6))));
+    room.cols = cols;
+    room.rows = count === 0 ? 2 : Math.ceil(count / cols);
+    room.w = cols * 36 + 32;
+    room.h = 52 + room.rows * 36 + 16;
+    if (room.w > maxRoomW) maxRoomW = room.w;
+    if (room.h > maxRoomH) maxRoomH = room.h;
+  });
+
+  // Grid placement with small seeded jitter; the 76px gap minus
+  // at most 24px of opposing jitter still leaves clear space.
+  const seed = hashString(options.seedString ||
+    items.map(function (it) { return it.path; }).join("\n"));
+  const rng = mulberry32(seed);
+  const cellW = maxRoomW + 76;
+  const cellH = maxRoomH + 76;
+  const gridCols = Math.max(1, Math.ceil(Math.sqrt(rooms.length)));
+  rooms.forEach(function (room, i) {
+    const col = i % gridCols, row = Math.floor(i / gridCols);
+    const jx = Math.round((rng() * 2 - 1) * 12);
+    const jy = Math.round((rng() * 2 - 1) * 12);
+    room.x = col * cellW + 38 + jx;
+    room.y = row * cellH + 38 + jy;
+    room.cx = room.x + room.w / 2;
+    room.cy = room.y + room.h / 2;
+  });
+  const gridRows = Math.ceil(rooms.length / gridCols);
+  const width = gridCols * cellW + 38;
+  const height = gridRows * cellH + 38;
+
+  // Chests inside their room, below the name header.
+  const chests = [];
+  rooms.forEach(function (room) {
+    room.files.slice(0, MAX_CHESTS_PER_ROOM).forEach(function (f, i) {
+      const col = i % room.cols, row = Math.floor(i / room.cols);
+      chests.push({
+        path: f.path,
+        name: baseName(f.path),
+        size: typeof f.size === "number" ? f.size : null,
+        ext: extOf(f.path),
+        color: colorForPath(f.path),
+        roomPath: room.path,
+        x: room.x + 22 + col * 36,
+        y: room.y + 52 + row * 36,
+        w: 26, h: 22
+      });
+    });
+  });
+
+  // Corridors: each folder room links to its parent folder room
+  // (or to the root when the parent was cut by the room cap).
+  const corridors = [];
+  rooms.slice(1).forEach(function (room) {
+    const parent = roomByPath[parentPath(room.path)] || root;
+    corridors.push({
+      fromPath: parent.path, toPath: room.path,
+      x1: parent.cx, y1: parent.cy, x2: room.cx, y2: room.cy
+    });
+  });
+
+  return {
+    rooms: rooms,
+    chests: chests,
+    corridors: corridors,
+    width: width,
+    height: height,
+    seed: seed,
+    totalFolders: folders.length,
+    totalFiles: files.length,
+    shownFolders: shownFolders.length,
+    shownFiles: chests.length,
+    orphanFiles: orphanFiles,
+    overflowFiles: overflowFiles,
+    renderTruncated: folders.length > shownFolders.length ||
+      files.length > MAX_CHESTS || overflowFiles > 0,
+    spawn: { x: root.cx, y: root.y + 40 }
+  };
+}
+/* ============================================================
+   CORE END
+   ============================================================ */
+
+/* ---------------- Mock demo data (offline) ---------------- */
+function mockTree() {
+  const spec = [
+    ["src", "tree"], ["src/components", "tree"], ["src/utils", "tree"],
+    ["docs", "tree"], ["assets", "tree"], ["tests", "tree"], ["scripts", "tree"],
+    ["README.md", 4210], ["LICENSE", 1067], ["package.json", 842],
+    [".gitignore", 214], ["index.html", 5120],
+    ["src/main.js", 3820], ["src/app.ts", 6100], ["src/router.js", 2400],
+    ["src/store.py", 9100], ["src/engine.rs", 15200], ["src/style.css", 4300],
+    ["src/components/Hero.jsx", 3100], ["src/components/Map.tsx", 4700],
+    ["src/components/Chest.jsx", 1900], ["src/components/Player.js", 2600],
+    ["src/utils/rng.js", 900], ["src/utils/path.go", 3300],
+    ["src/utils/save.json", 640], ["src/utils/i18n.yml", 1280],
+    ["docs/guide.md", 5600], ["docs/api.md", 7200], ["docs/faq.txt", 1500],
+    ["assets/hero.png", 48200], ["assets/tiles.png", 96500],
+    ["assets/theme.mp3", 2048000], ["assets/logo.svg", 3200],
+    ["tests/dungeon.test.js", 2800], ["tests/rng.test.js", 1100],
+    ["scripts/build.sh", 760], ["scripts/deploy.rb", 990]
+  ];
+  return spec.map(function (row) {
+    return row[1] === "tree"
+      ? { path: row[0], type: "tree" }
+      : { path: row[0], type: "blob", size: row[1] };
+  });
+}
+
+/* ---------------- App state ---------------- */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const statusEl = document.getElementById("status");
+const statsEl = document.getElementById("stats");
+const infoEl = document.getElementById("info");
+const legendEl = document.getElementById("legend");
+const inputEl = document.getElementById("repoInput");
+
+let dungeon = null;
+let currentRepo = null;      // "owner/repo" or null in demo mode
+let selectedChest = null;
+const player = { x: 0, y: 0, dir: "down", moving: false, frame: 0 };
+const keys = Object.create(null);
+let viewW = 800, viewH = 500;
+
+function setStatus(msg, kind) {
+  statusEl.textContent = msg || "";
+  statusEl.className = kind || "";
+}
+
+function resizeCanvas() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  viewW = canvas.clientWidth;
+  viewH = canvas.clientHeight;
+  canvas.width = Math.round(viewW * dpr);
+  canvas.height = Math.round(viewH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+}
+window.addEventListener("resize", resizeCanvas);
+
+function setDungeon(treeItems, seedString, rootName) {
+  dungeon = buildDungeon(treeItems, { seedString: seedString, rootName: rootName });
+  player.x = dungeon.spawn.x;
+  player.y = dungeon.spawn.y;
+  selectedChest = null;
+  renderLegend();
+  return dungeon;
+}
+
+function renderStats(chips) {
+  statsEl.innerHTML = "";
+  chips.forEach(function (c) {
+    const span = document.createElement("span");
+    span.className = "chip";
+    span.innerHTML = c[0] + " <b></b>";
+    span.querySelector("b").textContent = c[1];
+    statsEl.appendChild(span);
+  });
+}
+
+function renderLegend() {
+  legendEl.innerHTML = "";
+  if (!dungeon) return;
+  const seen = Object.create(null);
+  dungeon.chests.forEach(function (c) {
+    const key = c.ext || "(no ext)";
+    if (!seen[key]) seen[key] = c.color;
+  });
+  Object.keys(seen).sort().slice(0, 24).forEach(function (ext) {
+    const span = document.createElement("span");
+    const dot = document.createElement("i");
+    dot.className = "dot";
+    dot.style.background = seen[ext];
+    span.appendChild(dot);
+    span.appendChild(document.createTextNode(ext));
+    legendEl.appendChild(span);
+  });
+}
+
+function showChest(chest) {
+  selectedChest = chest;
+  infoEl.innerHTML = "";
+  const name = document.createElement("p");
+  name.className = "name";
+  name.textContent = "📦 " + chest.name;
+  const meta = document.createElement("p");
+  meta.textContent = "路径 Path: " + chest.path +
+    " · 大小 Size: " + formatSize(chest.size) +
+    (chest.ext ? " · ." + chest.ext : "");
+  infoEl.appendChild(name);
+  infoEl.appendChild(meta);
+  if (currentRepo) {
+    const p = document.createElement("p");
+    const a = document.createElement("a");
+    a.href = "https://github.com/" + currentRepo + "/blob/HEAD/" +
+      chest.path.split("/").map(encodeURIComponent).join("/");
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = "在 GitHub 打开 Open on GitHub ↗";
+    p.appendChild(a);
+    infoEl.appendChild(p);
+  } else {
+    const p = document.createElement("p");
+    p.textContent = "（离线演示数据，没有真实链接）Demo data — no real link.";
+    infoEl.appendChild(p);
+  }
+}
+
+/* ---------------- Loading: demo + GitHub API ---------------- */
+function loadDemo() {
+  currentRepo = null;
+  const d = setDungeon(mockTree(), "repodungeon-demo", "demo-castle");
+  renderStats([
+    ["🎮 模式 Mode", "离线演示 Demo"],
+    ["🏠 房间 Rooms", String(d.rooms.length)],
+    ["📦 宝箱 Chests", String(d.chests.length)]
+  ]);
+  setStatus("离线演示地牢已生成（假数据，无需网络）。输入 owner/repo 可以探索真实仓库。\n" +
+    "Demo dungeon ready (mock data). Enter owner/repo to explore a real repo.");
+  infoEl.innerHTML = "<p>点地图上的宝箱，看它是什么文件。<br>Click a chest to inspect the file.</p>";
+}
+
+function apiErrorMessage(res, full) {
+  if (res.status === 404) {
+    return "找不到仓库 " + full + "（404）。检查拼写；私有仓库用公开 API 看不到。\n" +
+      "Repo not found — check the spelling. Private repos are invisible to the public API.";
+  }
+  if (res.status === 403 || res.status === 429) {
+    let resetNote = "";
+    const reset = res.headers.get("x-ratelimit-reset");
+    if (reset) {
+      const t = new Date(Number(reset) * 1000);
+      if (!isNaN(t.getTime())) {
+        resetNote = " 额度预计 " + t.toLocaleTimeString() + " 恢复。";
+      }
+    }
+    return "GitHub API 限流了（" + res.status + " rate limit）。未登录每小时 60 次，" +
+      "等一会儿再试，或先玩离线演示。" + resetNote + "\n" +
+      "GitHub API rate limit hit (60/hour unauthenticated). Wait a bit, or try the demo.";
+  }
+  return "GitHub API 返回了 " + res.status + "，稍后再试。\nGitHub API error " + res.status + ".";
+}
+
+async function loadRepo(rawInput) {
+  const parsed = parseRepoInput(rawInput);
+  if (!parsed) {
+    setStatus("格式不对，请输入 owner/repo（也可以粘贴 GitHub 仓库链接）。\n" +
+      "Please enter owner/repo (a GitHub repo URL works too).", "error");
+    return;
+  }
+  inputEl.value = parsed.full;
+  setStatus("正在打开 " + parsed.full + " 的地牢大门… Loading…");
+  const headers = { "Accept": "application/vnd.github+json" };
+  try {
+    const repoRes = await fetch(
+      "https://api.github.com/repos/" + parsed.owner + "/" + parsed.repo,
+      { headers: headers });
+    if (!repoRes.ok) { setStatus(apiErrorMessage(repoRes, parsed.full), "error"); return; }
+    const repo = await repoRes.json();
+    const branch = repo.default_branch || "main";
+
+    const treeRes = await fetch(
+      "https://api.github.com/repos/" + parsed.owner + "/" + parsed.repo +
+      "/git/trees/" + encodeURIComponent(branch) + "?recursive=1",
+      { headers: headers });
+    if (!treeRes.ok) { setStatus(apiErrorMessage(treeRes, parsed.full), "error"); return; }
+    const treeData = await treeRes.json();
+    const items = Array.isArray(treeData.tree) ? treeData.tree : [];
+
+    currentRepo = parsed.full;
+    const d = setDungeon(items, parsed.full, parsed.repo);
+    renderStats([
+      ["🏰 仓库 Repo", parsed.full],
+      ["⭐ Stars", String(repo.stargazers_count != null ? repo.stargazers_count : "—")],
+      ["🍴 Forks", String(repo.forks_count != null ? repo.forks_count : "—")],
+      ["🏠 房间 Rooms", d.rooms.length + " / " + (d.totalFolders + 1)],
+      ["📦 宝箱 Chests", d.chests.length + " / " + d.totalFiles]
+    ]);
+
+    const notes = [];
+    if (treeData.truncated) {
+      notes.push("⚠ 仓库太大，GitHub 截断了目录树（truncated），地牢只画出了一部分。");
+    }
+    if (d.renderTruncated) {
+      notes.push("⚠ 为保证流畅，最多渲染 " + MAX_ROOMS + " 个房间 / " + MAX_CHESTS +
+        " 个宝箱（每房间 " + MAX_CHESTS_PER_ROOM + " 个），其余已省略。");
+    }
+    if (notes.length) {
+      setStatus(notes.join("\n"), "warn");
+    } else {
+      setStatus("欢迎来到 " + parsed.full + " 地牢！WASD 移动，点宝箱看文件。" +
+        (repo.description ? "\n" + repo.description : ""));
+    }
+    infoEl.innerHTML = "<p>点地图上的宝箱，看它是什么文件。<br>Click a chest to inspect the file.</p>";
+
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("repo", parsed.full);
+      window.history.replaceState(null, "", url.toString());
+    } catch (e) { /* file:// etc. — sharing just won't update */ }
+  } catch (err) {
+    setStatus("网络请求失败（" + (err && err.message ? err.message : err) +
+      "）。检查网络，或先玩离线演示。\nNetwork failed. Check your connection, or try the demo.", "error");
+  }
+}
+
+/* ---------------- Movement + simplified collision ---------------- */
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 === 0 ? 0 : ((px - x1) * dx + (py - y1) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  const cx = x1 + t * dx, cy = y1 + t * dy;
+  return Math.hypot(px - cx, py - cy);
+}
+
+function walkable(x, y) {
+  if (!dungeon) return false;
+  for (const room of dungeon.rooms) {
+    if (x >= room.x + 10 && x <= room.x + room.w - 10 &&
+        y >= room.y + 10 && y <= room.y + room.h - 10) return true;
+  }
+  for (const c of dungeon.corridors) {
+    if (distToSegment(x, y, c.x1, c.y1, c.x2, c.y2) < 24) return true;
+  }
+  return false;
+}
+
+const KEYMAP = {
+  w: "up", arrowup: "up", s: "down", arrowdown: "down",
+  a: "left", arrowleft: "left", d: "right", arrowright: "right"
+};
+window.addEventListener("keydown", function (e) {
+  if (e.target === inputEl) return;
+  const dir = KEYMAP[String(e.key).toLowerCase()];
+  if (dir) { keys[dir] = true; e.preventDefault(); }
+});
+window.addEventListener("keyup", function (e) {
+  const dir = KEYMAP[String(e.key).toLowerCase()];
+  if (dir) keys[dir] = false;
+});
+document.querySelectorAll(".dpad button").forEach(function (btn) {
+  const dir = btn.getAttribute("data-dir");
+  const on = function (e) { e.preventDefault(); keys[dir] = true; };
+  const off = function (e) { e.preventDefault(); keys[dir] = false; };
+  btn.addEventListener("pointerdown", on);
+  btn.addEventListener("pointerup", off);
+  btn.addEventListener("pointerleave", off);
+  btn.addEventListener("pointercancel", off);
+});
+
+function stepPlayer(dt) {
+  let dx = 0, dy = 0;
+  if (keys.left) dx -= 1;
+  if (keys.right) dx += 1;
+  if (keys.up) dy -= 1;
+  if (keys.down) dy += 1;
+  player.moving = dx !== 0 || dy !== 0;
+  if (!player.moving) return;
+  const len = Math.hypot(dx, dy);
+  const speed = 230;
+  const nx = player.x + (dx / len) * speed * dt;
+  const ny = player.y + (dy / len) * speed * dt;
+  if (walkable(nx, player.y)) player.x = nx;
+  if (walkable(player.x, ny)) player.y = ny;
+  player.dir = Math.abs(dx) > Math.abs(dy)
+    ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down");
+  player.frame += dt * 8;
+}
+
+/* ---------------- Rendering ---------------- */
+function camera() {
+  if (!dungeon) return { x: 0, y: 0 };
+  let x = player.x - viewW / 2;
+  let y = player.y - viewH / 2;
+  x = dungeon.width <= viewW ? (dungeon.width - viewW) / 2
+    : Math.max(0, Math.min(dungeon.width - viewW, x));
+  y = dungeon.height <= viewH ? (dungeon.height - viewH) / 2
+    : Math.max(0, Math.min(dungeon.height - viewH, y));
+  return { x: x, y: y };
+}
+
+function drawChest(c, sx, sy) {
+  // Pixel chest: wooden body, darker lid band, coloured gem = extension.
+  ctx.fillStyle = "#000";
+  ctx.fillRect(sx + 2, sy + c.h - 2, c.w - 2, 4);
+  ctx.fillStyle = "#8a5a2a";
+  ctx.fillRect(sx, sy + 6, c.w, c.h - 6);
+  ctx.fillStyle = "#a86f36";
+  ctx.fillRect(sx, sy, c.w, 8);
+  ctx.fillStyle = "#5e3c18";
+  ctx.fillRect(sx, sy + 7, c.w, 3);
+  ctx.fillRect(sx + 3, sy, 3, c.h);
+  ctx.fillRect(sx + c.w - 6, sy, 3, c.h);
+  ctx.fillStyle = c.color;
+  ctx.fillRect(sx + c.w / 2 - 4, sy + 8, 8, 8);
+  ctx.fillStyle = "rgba(255,255,255,.75)";
+  ctx.fillRect(sx + c.w / 2 - 2, sy + 9, 3, 3);
+  if (selectedChest === c) {
+    ctx.strokeStyle = "#f5c542";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(sx - 4, sy - 4, c.w + 8, c.h + 8);
+  }
+}
+
+function drawPlayer(sx, sy) {
+  const bob = player.moving ? Math.round(Math.sin(player.frame) * 2) : 0;
+  const x = Math.round(sx - 10), y = Math.round(sy - 22 + bob);
+  ctx.fillStyle = "rgba(0,0,0,.45)";
+  ctx.fillRect(x + 2, y + 24, 16, 5);
+  ctx.fillStyle = "#3a6ad8";            // cloak
+  ctx.fillRect(x + 3, y + 12, 14, 13);
+  ctx.fillStyle = "#f2c894";            // face
+  ctx.fillRect(x + 5, y + 5, 10, 8);
+  ctx.fillStyle = "#7ee08a";            // hood
+  ctx.fillRect(x + 3, y, 14, 6);
+  ctx.fillRect(x + 3, y + 5, 3, 7);
+  ctx.fillRect(x + 14, y + 5, 3, 7);
+  ctx.fillStyle = "#14101f";            // eyes (hidden when walking up)
+  if (player.dir !== "up") {
+    const ex = player.dir === "left" ? -2 : (player.dir === "right" ? 2 : 0);
+    ctx.fillRect(x + 7 + ex, y + 8, 2, 3);
+    ctx.fillRect(x + 12 + ex, y + 8, 2, 3);
+  }
+  ctx.fillStyle = "#f5c542";            // lantern
+  const lx = player.dir === "left" ? x - 5 : x + 18;
+  ctx.fillRect(lx, y + 14, 6, 8);
+  ctx.fillStyle = "#fff3b0";
+  ctx.fillRect(lx + 1, y + 16, 4, 4);
+}
+
+function draw() {
+  ctx.fillStyle = "#080612";
+  ctx.fillRect(0, 0, viewW, viewH);
+  if (!dungeon) return;
+  const cam = camera();
+
+  // Corridors under rooms.
+  ctx.lineCap = "square";
+  dungeon.corridors.forEach(function (c) {
+    ctx.strokeStyle = "#241c42";
+    ctx.lineWidth = 40;
+    ctx.beginPath();
+    ctx.moveTo(c.x1 - cam.x, c.y1 - cam.y);
+    ctx.lineTo(c.x2 - cam.x, c.y2 - cam.y);
+    ctx.stroke();
+    ctx.strokeStyle = "#2e2454";
+    ctx.lineWidth = 30;
+    ctx.beginPath();
+    ctx.moveTo(c.x1 - cam.x, c.y1 - cam.y);
+    ctx.lineTo(c.x2 - cam.x, c.y2 - cam.y);
+    ctx.stroke();
+  });
+
+  // Rooms (only those in view).
+  dungeon.rooms.forEach(function (room) {
+    const sx = room.x - cam.x, sy = room.y - cam.y;
+    if (sx + room.w < -40 || sy + room.h < -40 ||
+        sx > viewW + 40 || sy > viewH + 40) return;
+    ctx.fillStyle = "#171233";
+    ctx.fillRect(sx - 6, sy - 6, room.w + 12, room.h + 12);
+    // Checker floor tiles.
+    for (let ty = 0; ty < room.h; ty += 24) {
+      for (let tx = 0; tx < room.w; tx += 24) {
+        ctx.fillStyle = ((tx + ty) / 24) % 2 === 0 ? "#2a2150" : "#251d47";
+        ctx.fillRect(sx + tx, sy + ty,
+          Math.min(24, room.w - tx), Math.min(24, room.h - ty));
+      }
+    }
+    ctx.strokeStyle = "#574a8a";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(sx, sy, room.w, room.h);
+    // Header with folder name.
+    ctx.fillStyle = "rgba(10,8,20,.82)";
+    ctx.fillRect(sx + 4, sy + 4, room.w - 8, 30);
+    ctx.fillStyle = room.path === "" ? "#f5c542" : "#f2e9d8";
+    ctx.font = "bold 14px ui-monospace, monospace";
+    ctx.textBaseline = "middle";
+    let label = (room.path === "" ? "🏰 " : "📁 ") + room.name;
+    if (room.files.length > room.shownCount) {
+      label += "  (+" + (room.files.length - room.shownCount) + " more)";
+    }
+    while (label.length > 4 && ctx.measureText(label).width > room.w - 20) {
+      label = label.slice(0, -2);
+    }
+    ctx.fillText(label, sx + 10, sy + 20);
+  });
+
+  // Chests (only those in view).
+  dungeon.chests.forEach(function (c) {
+    const sx = c.x - cam.x, sy = c.y - cam.y;
+    if (sx < -40 || sy < -40 || sx > viewW + 40 || sy > viewH + 40) return;
+    drawChest(c, sx, sy);
+  });
+
+  drawPlayer(player.x - cam.x, player.y - cam.y);
+  drawMinimap(cam);
+}
+
+function drawMinimap(cam) {
+  if (!dungeon || dungeon.width <= viewW && dungeon.height <= viewH) return;
+  const mw = 150;
+  const scale = mw / dungeon.width;
+  const mh = Math.max(40, dungeon.height * scale);
+  const ox = 10, oy = 10;
+  ctx.fillStyle = "rgba(10,8,20,.8)";
+  ctx.fillRect(ox - 3, oy - 3, mw + 6, mh + 6);
+  ctx.fillStyle = "#574a8a";
+  dungeon.rooms.forEach(function (room) {
+    ctx.fillRect(ox + room.x * scale, oy + room.y * scale,
+      Math.max(2, room.w * scale), Math.max(2, room.h * scale));
+  });
+  ctx.strokeStyle = "rgba(245,197,66,.8)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(ox + cam.x * scale, oy + cam.y * scale,
+    viewW * scale, viewH * scale);
+  ctx.fillStyle = "#7ee08a";
+  ctx.fillRect(ox + player.x * scale - 2, oy + player.y * scale - 2, 5, 5);
+}
+
+let lastTs = 0;
+function loop(ts) {
+  const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+  lastTs = ts;
+  stepPlayer(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* ---------------- Click a chest ---------------- */
+canvas.addEventListener("click", function (e) {
+  if (!dungeon) return;
+  const rect = canvas.getBoundingClientRect();
+  const cam = camera();
+  const wx = e.clientX - rect.left + cam.x;
+  const wy = e.clientY - rect.top + cam.y;
+  let best = null, bestDist = 30;
+  dungeon.chests.forEach(function (c) {
+    const d = Math.hypot(wx - (c.x + c.w / 2), wy - (c.y + c.h / 2));
+    if (d < bestDist) { bestDist = d; best = c; }
+  });
+  if (best) showChest(best);
+});
+
+/* ---------------- Wire up controls ---------------- */
+document.getElementById("loadBtn").addEventListener("click", function () {
+  loadRepo(inputEl.value);
+});
+inputEl.addEventListener("keydown", function (e) {
+  if (e.key === "Enter") loadRepo(inputEl.value);
+});
+document.getElementById("exampleBtn").addEventListener("click", function () {
+  inputEl.value = "manwcismo/langbridge";
+  loadRepo("manwcismo/langbridge");
+});
+document.getElementById("mockBtn").addEventListener("click", loadDemo);
+document.getElementById("shareBtn").addEventListener("click", async function () {
+  const repo = parseRepoInput(inputEl.value);
+  const base = window.location.href.split(/[?#]/)[0];
+  const link = repo ? base + "?repo=" + encodeURIComponent(repo.full) : base;
+  try {
+    await navigator.clipboard.writeText(link);
+    setStatus("分享链接已复制：" + link);
+  } catch (e) {
+    setStatus("复制这个链接分享 Copy this link:\n" + link);
+  }
+});
+
+/* ---------------- Boot ---------------- */
+resizeCanvas();
+const startRepo = new URLSearchParams(window.location.search).get("repo");
+if (startRepo && parseRepoInput(startRepo)) {
+  inputEl.value = parseRepoInput(startRepo).full;
+  loadDemo();              // something playable while the API loads
+  loadRepo(startRepo);
+} else {
+  loadDemo();
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
