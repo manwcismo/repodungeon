@@ -6,11 +6,15 @@ around in: **folders are rooms, files are treasure chests.**
 把任意公开 GitHub 仓库变成一座可以走来走去的像素地牢：
 **文件夹是房间，文件是宝箱。**
 
+**🎮 Play now / 立即试玩：<https://manwcismo.github.io/repodungeon/>**
+
+- 文件夹是房间，文件是宝箱，open issue 是怪物
+- 开满 60% 宝箱开启传送门通关；小地图、战争迷雾、音效、手机摇杆
+- 不用安装，打开网页输入任意公开仓库即可玩
+
 Zero dependencies, pure front-end — one HTML file, Canvas rendering,
 data from the public GitHub API. 零依赖纯前端，一个 HTML 文件，
 Canvas 渲染，数据来自 GitHub 公开 API。
-
-**🎮 Play online 在线游玩：<https://manwcismo.github.io/repodungeon/>**
 
 ![RepoDungeon gameplay](docs/demo.png)
 
