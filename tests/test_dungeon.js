@@ -31,11 +31,16 @@ vm.runInContext(
   coreMatch[1] +
     "\n;this.__api = { buildDungeon, parseRepoInput, formatSize," +
     " extOf, colorForPath, hashString, MAX_ROOMS, MAX_CHESTS," +
-    " MAX_CHESTS_PER_ROOM };",
+    " MAX_CHESTS_PER_ROOM, createGameState, collectChest, hitMonster," +
+    " healPlayer, enterPortal, portalIsOpen, gameProgress, requiredChests," +
+    " elapsedMs, formatDuration, winShareText, pickRandomRepo, PRESET_REPOS };",
   sandbox);
 const {
   buildDungeon, parseRepoInput, formatSize, extOf, colorForPath,
-  MAX_ROOMS, MAX_CHESTS, MAX_CHESTS_PER_ROOM
+  MAX_ROOMS, MAX_CHESTS, MAX_CHESTS_PER_ROOM,
+  createGameState, collectChest, hitMonster, healPlayer, enterPortal,
+  portalIsOpen, gameProgress, requiredChests, elapsedMs, formatDuration,
+  winShareText, pickRandomRepo, PRESET_REPOS
 } = sandbox.__api;
 
 let passed = 0;
@@ -216,6 +221,110 @@ check("index.html wires the required features", () => {
     "forks_count",
     "mockTree",
     "dpad"
+  ]) {
+    assert.ok(html.includes(needle), "index.html should mention: " + needle);
+  }
+});
+
+
+check("monsters scale with open issues and are capped", () => {
+  const none = buildDungeon(mockTree(), { seedString: "a/b", openIssues: 0 });
+  assert.strictEqual(none.monsters.length, 0);
+  const some = buildDungeon(mockTree(), { seedString: "a/b", openIssues: 128 });
+  assert.strictEqual(some.monsters.length, 6);   // ceil(sqrt(128)/2)
+  const huge = buildDungeon(mockTree(), { seedString: "a/b", openIssues: 999999 });
+  assert.strictEqual(huge.monsters.length, 24);  // cap
+  // Deterministic placement.
+  const again = buildDungeon(mockTree(), { seedString: "a/b", openIssues: 128 });
+  assert.deepStrictEqual(
+    some.monsters.map((m) => [m.x, m.y]),
+    again.monsters.map((m) => [m.x, m.y]));
+});
+
+check("portal sits in the room farthest from root", () => {
+  const d = buildDungeon(mockTree(), { seedString: "a/b" });
+  assert.ok(d.portal, "portal exists");
+  const root = d.rooms[0];
+  const dists = d.rooms.map((r) => Math.hypot(r.cx - root.cx, r.cy - root.cy));
+  const farthest = d.rooms[dists.indexOf(Math.max(...dists))];
+  assert.strictEqual(d.portal.roomPath, farthest.path);
+});
+
+check("collecting chests opens the portal at 60% and wins", () => {
+  const d = buildDungeon(mockTree(), { seedString: "a/b" });  // 7 chests
+  const g = createGameState(d, { now: 1000 });
+  assert.strictEqual(g.totalChests, 7);
+  assert.strictEqual(g.required, 5);               // ceil(7 * 0.6)
+  assert.strictEqual(portalIsOpen(g), false);
+  assert.strictEqual(enterPortal(g, 2000).won, false);
+  for (let i = 0; i < 4; i++) {
+    const r = collectChest(g, d.chests[i].id);
+    assert.strictEqual(r.opened, true);
+    assert.strictEqual(r.portalJustOpened, false);
+  }
+  // Re-opening the same chest does not double count.
+  assert.strictEqual(collectChest(g, d.chests[0].id).already, true);
+  assert.strictEqual(g.openedCount, 4);
+  const fifth = collectChest(g, d.chests[4].id);
+  assert.strictEqual(fifth.portalJustOpened, true);
+  assert.strictEqual(portalIsOpen(g), true);
+  assert.strictEqual(gameProgress(g).ratio, 1);
+  const win = enterPortal(g, 61000);
+  assert.strictEqual(win.won, true);
+  assert.strictEqual(elapsedMs(g), 60000);
+  assert.strictEqual(formatDuration(60000), "1:00");
+  assert.strictEqual(enterPortal(g, 62000).already, true);
+});
+
+check("requiredChests edge cases", () => {
+  assert.strictEqual(requiredChests(0), 0);
+  assert.strictEqual(requiredChests(1), 1);
+  assert.strictEqual(requiredChests(10, 0.6), 6);
+  assert.strictEqual(requiredChests(10, 1), 10);
+  assert.strictEqual(requiredChests(10, 5), 6);   // invalid ratio -> default
+});
+
+check("monster hits damage with cooldown, death stops play", () => {
+  const d = buildDungeon(mockTree(), { seedString: "a/b" });
+  const g = createGameState(d, { now: 0 });
+  assert.strictEqual(hitMonster(g, 1000).hurt, true);
+  assert.strictEqual(g.hp, 4);
+  assert.strictEqual(hitMonster(g, 1500).hurt, false);  // cooldown
+  assert.strictEqual(g.hp, 4);
+  assert.strictEqual(healPlayer(g, 1), 5);
+  for (let i = 0; i < 5; i++) hitMonster(g, 10000 + i * 2000);
+  assert.strictEqual(g.hp, 0);
+  assert.strictEqual(g.dead, true);
+  assert.strictEqual(collectChest(g, 0).opened, false);
+  assert.strictEqual(enterPortal(g, 99999).won, false);
+});
+
+check("win share text carries repo, chests, time and link", () => {
+  const d = buildDungeon(mockTree(), { seedString: "a/b" });
+  const g = createGameState(d, { now: 0 });
+  for (let i = 0; i < g.required; i++) collectChest(g, i);
+  enterPortal(g, 125000);
+  const text = winShareText(g, "torvalds/linux", 180000);
+  assert.ok(text.includes("torvalds/linux"));
+  assert.ok(text.includes("180000"));
+  assert.ok(text.includes("2:05"));
+  assert.ok(text.includes("manwcismo.github.io/repodungeon/?repo=torvalds%2Flinux"));
+});
+
+check("presets include famous repos; random pick avoids current", () => {
+  for (const r of ["torvalds/linux", "facebook/react", "microsoft/vscode"]) {
+    assert.ok(PRESET_REPOS.includes(r), r + " preset");
+  }
+  assert.strictEqual(pickRandomRepo(() => 0, PRESET_REPOS[0]), PRESET_REPOS[1]);
+  assert.ok(PRESET_REPOS.includes(pickRandomRepo(() => 0.999, null)));
+});
+
+check("index.html wires the v2 game features", () => {
+  for (const needle of [
+    "open_issues_count", "data-preset", "torvalds/linux", "facebook/react",
+    "microsoft/vscode", "randomBtn", "joystick", "fogBtn", "soundBtn",
+    "winOverlay", "winShareBtn", "progressFill", "loadbar", "AudioContext",
+    "lin50502400@muse.ai", "drawMonster", "drawPortal", "drawFog"
   ]) {
     assert.ok(html.includes(needle), "index.html should mention: " + needle);
   }

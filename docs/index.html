@@ -59,6 +59,30 @@
   .dpad .right{right:0;top:44px}.dpad .down{left:44px;bottom:0}
   @media (pointer:coarse){.dpad{display:block}}
   footer{max-width:1180px;margin:0 auto;padding:0 16px 28px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7}
+
+  .presets{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0 0}
+  .presets button{padding:7px 10px;font-size:13px}
+  #loadbar{display:none;height:14px;border:3px solid var(--line);background:#0a0814;margin:10px 0 0;overflow:hidden}
+  #loadbar i{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--gold) 0 12px,#c9971f 12px 24px);transition:width .35s}
+  #hud{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+       background:var(--panel);border:3px solid var(--line);box-shadow:0 4px 0 #000;padding:10px 12px;margin:0 0 10px}
+  #hud .group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+  #progressWrap{flex:1 1 220px;height:18px;border:3px solid var(--line);background:#0a0814;position:relative;min-width:180px}
+  #progressFill{height:100%;width:0;background:repeating-linear-gradient(45deg,var(--accent) 0 10px,#4da85a 10px 20px);transition:width .3s}
+  #progressText{position:absolute;inset:0;text-align:center;font-size:12px;line-height:18px;color:#fff;text-shadow:1px 1px 0 #000}
+  .toggle[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+  #toast{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:5;background:rgba(10,8,20,.92);
+    border:3px solid var(--gold);color:var(--ink);padding:9px 14px;font-size:14px;display:none;max-width:92%;text-align:center}
+  #winOverlay{position:absolute;inset:0;z-index:6;display:none;align-items:center;justify-content:center;background:rgba(5,3,12,.78)}
+  #winCard{background:var(--panel);border:4px solid var(--gold);box-shadow:0 8px 0 #000;padding:26px 30px;text-align:center;max-width:92%}
+  #winCard h2{margin:0 0 12px;color:var(--gold);font-size:30px;letter-spacing:2px}
+  #winCard p{color:var(--muted);line-height:1.9;margin:6px 0}
+  #winCard .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .joystick{display:none;position:absolute;left:16px;bottom:16px;width:118px;height:118px;border:3px solid var(--line);
+    border-radius:50%;background:rgba(23,19,42,.55);z-index:4;touch-action:none}
+  .joystick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;
+    background:rgba(245,197,66,.85);border:3px solid #6b4a00;pointer-events:none}
+  @media (pointer:coarse){.joystick{display:block}.dpad{display:none}}
   kbd{background:#0a0814;border:2px solid var(--line);border-bottom-width:4px;padding:1px 6px;color:var(--ink)}
 </style>
 </head>
@@ -77,14 +101,46 @@
     <button id="exampleBtn" type="button">示例 manwcismo/langbridge</button>
     <button id="mockBtn" type="button">🎮 离线演示 Demo</button>
     <button id="shareBtn" type="button">🔗 分享链接 Share</button>
+    <button id="randomBtn" type="button">🎲 随机仓库 Random</button>
   </div>
 
+  <div class="presets" aria-label="Preset repos">
+    <span style="color:var(--muted);font-size:13px">著名地牢 Famous:</span>
+    <button type="button" data-preset="torvalds/linux">🐧 torvalds/linux</button>
+    <button type="button" data-preset="facebook/react">⚛ facebook/react</button>
+    <button type="button" data-preset="microsoft/vscode">💻 microsoft/vscode</button>
+    <button type="button" data-preset="manwcismo/langbridge">🌉 manwcismo/langbridge</button>
+  </div>
+  <div id="loadbar" aria-hidden="true"><i id="loadFill"></i></div>
   <div id="status" role="status" aria-live="polite"></div>
   <div id="stats"></div>
+
+  <div id="hud" aria-label="Game HUD">
+    <div class="group"><span id="hpText">❤️❤️❤️❤️❤️</span><span id="timerText">⏱ 0:00</span></div>
+    <div id="progressWrap"><div id="progressFill"></div><div id="progressText">📦 0/0</div></div>
+    <div class="group">
+      <button type="button" id="fogBtn" class="toggle" aria-pressed="true">🌫 迷雾 Fog</button>
+      <button type="button" id="soundBtn" class="toggle" aria-pressed="true">🔊 音效 Sound</button>
+      <button type="button" id="restartBtn">↻ 重开 Restart</button>
+    </div>
+  </div>
 
   <div class="layout">
     <div class="stage">
       <canvas id="game" aria-label="Repo dungeon map"></canvas>
+      <div id="toast" role="status"></div>
+      <div class="joystick" id="joystick" aria-label="Virtual joystick"><i id="joyKnob"></i></div>
+      <div id="winOverlay">
+        <div id="winCard">
+          <h2>🏆 通关！Dungeon Cleared!</h2>
+          <p id="winStats"></p>
+          <div class="row">
+            <button type="button" id="winShareBtn" class="primary">📋 复制通关文案 Copy result</button>
+            <button type="button" id="winAgainBtn">↻ 再来一局 Play again</button>
+            <button type="button" id="winCloseBtn">继续逛逛 Keep exploring</button>
+          </div>
+        </div>
+      </div>
       <div class="dpad" aria-label="Touch controls">
         <button type="button" class="up" data-dir="up" aria-label="Up">▲</button>
         <button type="button" class="left" data-dir="left" aria-label="Left">◀</button>
@@ -98,9 +154,11 @@
       <div id="info"><p>点地图上的宝箱，看它是什么文件。<br>Click a chest to inspect the file.</p></div>
       <h2 style="margin-top:18px">🕹 怎么玩 How to play</h2>
       <ul>
-        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向键移动小人（手机用右下角按钮）</li>
-        <li>走廊连接父子文件夹，墙外走不出去（简化碰撞）</li>
-        <li>宝箱颜色按文件扩展名区分</li>
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向键移动（手机用左下角虚拟摇杆）</li>
+        <li>走近宝箱自动开箱，集齐 <b>60%</b> 宝箱开启出口传送门 🌀</li>
+        <li>👹 怪物由仓库 open issues 生成，碰到扣 1 点生命（共 5 点）</li>
+        <li>进入传送门通关结算；迷雾和音效可开关</li>
+        <li>宝箱颜色按文件扩展名区分，图例见下方</li>
         <li>分享链接带 <code>?repo=owner/repo</code>，打开自动加载</li>
       </ul>
       <h2 style="margin-top:18px">🎨 颜色图例 Legend</h2>
@@ -111,7 +169,7 @@
 
 <footer>
   RepoDungeon · MIT © manwcismo · Zero dependencies, pure front-end.<br>
-  Data from the public GitHub API (unauthenticated). Public repos only.
+  Data from the public GitHub API (unauthenticated). Public repos only.<br>Contact: <a href="mailto:lin50502400@muse.ai" style="color:var(--accent)">lin50502400@muse.ai</a>
 </footer>
 
 <script>
@@ -287,6 +345,8 @@ function buildDungeon(treeItems, options) {
     room.files.slice(0, MAX_CHESTS_PER_ROOM).forEach(function (f, i) {
       const col = i % room.cols, row = Math.floor(i / room.cols);
       chests.push({
+        id: chests.length,
+        opened: false,
         path: f.path,
         name: baseName(f.path),
         size: typeof f.size === "number" ? f.size : null,
@@ -311,8 +371,41 @@ function buildDungeon(treeItems, options) {
     });
   });
 
+  // Monsters: open issues haunt the dungeon (capped, deterministic).
+  const openIssues = Math.max(0, Math.floor(options.openIssues || 0));
+  const monsterCount = openIssues === 0 ? 0 :
+    Math.min(24, Math.max(1, Math.ceil(Math.sqrt(openIssues) / 2)));
+  const monsters = [];
+  const monsterRooms = rooms.length > 1 ? rooms.slice(1) : rooms;
+  for (let i = 0; i < monsterCount; i++) {
+    const room = monsterRooms[Math.floor(rng() * monsterRooms.length)];
+    monsters.push({
+      id: i,
+      roomPath: room.path,
+      x: room.x + 30 + rng() * Math.max(20, room.w - 60),
+      y: room.y + 64 + rng() * Math.max(20, room.h - 96),
+      hp: 1,
+      phase: rng() * Math.PI * 2
+    });
+  }
+
+  // Portal: centre of the room farthest from the root room.
+  let portalRoom = root, bestDist = -1;
+  rooms.forEach(function (room) {
+    const d = Math.hypot(room.cx - root.cx, room.cy - root.cy);
+    if (d > bestDist) { bestDist = d; portalRoom = room; }
+  });
+  const portal = {
+    x: portalRoom.cx,
+    y: portalRoom.y + portalRoom.h - 34,
+    roomPath: portalRoom.path
+  };
+
   return {
     rooms: rooms,
+    monsters: monsters,
+    portal: portal,
+    openIssues: openIssues,
     chests: chests,
     corridors: corridors,
     width: width,
@@ -329,6 +422,131 @@ function buildDungeon(treeItems, options) {
     spawn: { x: root.cx, y: root.y + 40 }
   };
 }
+
+/* ---------------- Game rules (pure, testable) ---------------- */
+const DEFAULT_GOAL_RATIO = 0.6;
+const PLAYER_MAX_HP = 5;
+const HURT_COOLDOWN_MS = 1200;
+
+function requiredChests(total, ratio) {
+  if (!total || total <= 0) return 0;
+  const r = typeof ratio === "number" && ratio > 0 && ratio <= 1
+    ? ratio : DEFAULT_GOAL_RATIO;
+  return Math.max(1, Math.ceil(total * r));
+}
+
+function createGameState(dungeon, options) {
+  options = options || {};
+  const total = dungeon && dungeon.chests ? dungeon.chests.length : 0;
+  return {
+    totalChests: total,
+    required: requiredChests(total, options.goalRatio),
+    opened: Object.create(null),
+    openedCount: 0,
+    hp: PLAYER_MAX_HP,
+    maxHp: PLAYER_MAX_HP,
+    startedAt: typeof options.now === "number" ? options.now : 0,
+    finishedAt: null,
+    won: false,
+    dead: false,
+    lastHurtAt: -Infinity,
+    monsterHits: 0
+  };
+}
+
+function portalIsOpen(state) {
+  return state.openedCount >= state.required;
+}
+
+function gameProgress(state) {
+  return {
+    opened: state.openedCount,
+    required: state.required,
+    total: state.totalChests,
+    ratio: state.required === 0 ? 1 :
+      Math.min(1, state.openedCount / state.required),
+    portalOpen: portalIsOpen(state)
+  };
+}
+
+/** Open a chest by id. Returns {opened, already, portalJustOpened}. */
+function collectChest(state, chestId) {
+  if (state.won || state.dead) return { opened: false, already: false, portalJustOpened: false };
+  if (state.opened[chestId]) return { opened: false, already: true, portalJustOpened: false };
+  const wasOpen = portalIsOpen(state);
+  state.opened[chestId] = true;
+  state.openedCount++;
+  return {
+    opened: true,
+    already: false,
+    portalJustOpened: !wasOpen && portalIsOpen(state)
+  };
+}
+
+/** Monster touch: 1 damage with invulnerability cooldown. */
+function hitMonster(state, now) {
+  if (state.won || state.dead) return { hurt: false, dead: state.dead };
+  if (now - state.lastHurtAt < HURT_COOLDOWN_MS) {
+    return { hurt: false, dead: false };
+  }
+  state.lastHurtAt = now;
+  state.hp = Math.max(0, state.hp - 1);
+  state.monsterHits++;
+  if (state.hp <= 0) state.dead = true;
+  return { hurt: true, dead: state.dead };
+}
+
+function healPlayer(state, amount) {
+  if (state.dead) return state.hp;
+  state.hp = Math.min(state.maxHp, state.hp + (amount || 1));
+  return state.hp;
+}
+
+/** Step into the portal. Wins only once enough chests are open. */
+function enterPortal(state, now) {
+  if (state.won) return { won: true, already: true };
+  if (state.dead || !portalIsOpen(state)) return { won: false, already: false };
+  state.won = true;
+  state.finishedAt = typeof now === "number" ? now : state.startedAt;
+  return { won: true, already: false };
+}
+
+function elapsedMs(state, now) {
+  const end = state.finishedAt != null ? state.finishedAt :
+    (typeof now === "number" ? now : state.startedAt);
+  return Math.max(0, end - state.startedAt);
+}
+
+function formatDuration(ms) {
+  const totalSec = Math.floor(Math.max(0, ms) / 1000);
+  const m = Math.floor(totalSec / 60), sec = totalSec % 60;
+  return m + ":" + String(sec).padStart(2, "0");
+}
+
+function winShareText(state, repoFull, stars) {
+  const repo = repoFull || "the demo dungeon";
+  const starNote = typeof stars === "number" ? " (⭐" + stars + ")" : "";
+  return "⚔ 我通关了 " + repo + starNote + " 的仓库地牢！" +
+    "开箱 " + state.openedCount + "/" + state.totalChests +
+    "，用时 " + formatDuration(elapsedMs(state)) +
+    "，剩余生命 " + state.hp + "/" + state.maxHp +
+    "。你也来试试：https://manwcismo.github.io/repodungeon/" +
+    (repoFull ? "?repo=" + encodeURIComponent(repoFull) : "");
+}
+
+const PRESET_REPOS = [
+  "torvalds/linux", "facebook/react", "microsoft/vscode",
+  "manwcismo/langbridge", "vuejs/core", "rust-lang/rust",
+  "python/cpython", "golang/go", "tensorflow/tensorflow",
+  "freeCodeCamp/freeCodeCamp"
+];
+
+function pickRandomRepo(rng, exclude) {
+  const pool = PRESET_REPOS.filter(function (r) { return r !== exclude; });
+  const rand = typeof rng === "function" ? rng : Math.random;
+  return pool[Math.floor(rand() * pool.length) % pool.length];
+}
+
 /* ============================================================
    CORE END
    ============================================================ */
@@ -370,7 +588,19 @@ const inputEl = document.getElementById("repoInput");
 
 let dungeon = null;
 let currentRepo = null;      // "owner/repo" or null in demo mode
+let currentStars = null;
 let selectedChest = null;
+let game = null;             // createGameState() result
+let fogOn = true;
+let soundOn = true;
+try {
+  fogOn = localStorage.getItem("repodungeon-fog") !== "off";
+  soundOn = localStorage.getItem("repodungeon-sound") !== "off";
+} catch (e) { /* private mode */ }
+const particles = [];
+const chestAnim = Object.create(null);  // chestId -> open timestamp
+let toastTimer = 0;
+let stepSoundAt = 0;
 const player = { x: 0, y: 0, dir: "down", moving: false, frame: 0 };
 const keys = Object.create(null);
 let viewW = 800, viewH = 500;
@@ -378,6 +608,64 @@ let viewW = 800, viewH = 500;
 function setStatus(msg, kind) {
   statusEl.textContent = msg || "";
   statusEl.className = kind || "";
+}
+
+/* ---- WebAudio synth SFX (no external assets) ---- */
+let audioCtx = null;
+function beep(freq, dur, type, vol, slideTo) {
+  if (!soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type || "square";
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    gain.gain.setValueAtTime(vol || 0.05, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur);
+  } catch (e) { /* audio unavailable */ }
+}
+const sfx = {
+  step: function () { beep(140 + Math.random() * 40, 0.05, "triangle", 0.015); },
+  chest: function () { beep(660, 0.09, "square", 0.05); setTimeout(function(){beep(990,0.12,"square",0.05);},70); },
+  hurt: function () { beep(220, 0.18, "sawtooth", 0.06, 90); },
+  portal: function () { beep(440, 0.35, "sine", 0.07, 1320); },
+  win: function () { [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){beep(f,0.22,"square",0.06);}, i*130); }); },
+  dead: function () { beep(392, 0.6, "triangle", 0.07, 98); }
+};
+
+function toast(msg, ms) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.style.display = "none"; }, ms || 2600);
+}
+
+function updateHud(now) {
+  if (!game) return;
+  const prog = gameProgress(game);
+  document.getElementById("hpText").textContent =
+    "❤️".repeat(Math.max(0, game.hp)) + "🖤".repeat(Math.max(0, game.maxHp - game.hp));
+  document.getElementById("progressFill").style.width =
+    Math.round(prog.ratio * 100) + "%";
+  document.getElementById("progressText").textContent =
+    "📦 " + prog.opened + "/" + prog.required + " 开箱开门" +
+    (prog.portalOpen ? " · 🌀 传送门已开启！" : "（共 " + prog.total + " 箱）");
+  document.getElementById("timerText").textContent =
+    "⏱ " + formatDuration(elapsedMs(game, now || performance.now()));
+}
+
+function setLoadProgress(pct) {
+  const bar = document.getElementById("loadbar");
+  const fill = document.getElementById("loadFill");
+  if (pct == null) { bar.style.display = "none"; fill.style.width = "0"; return; }
+  bar.style.display = "block";
+  fill.style.width = Math.max(0, Math.min(100, pct)) + "%";
 }
 
 function resizeCanvas() {
@@ -391,13 +679,34 @@ function resizeCanvas() {
 }
 window.addEventListener("resize", resizeCanvas);
 
-function setDungeon(treeItems, seedString, rootName) {
-  dungeon = buildDungeon(treeItems, { seedString: seedString, rootName: rootName });
+function setDungeon(treeItems, seedString, rootName, openIssues) {
+  dungeon = buildDungeon(treeItems, {
+    seedString: seedString, rootName: rootName, openIssues: openIssues || 0
+  });
   player.x = dungeon.spawn.x;
   player.y = dungeon.spawn.y;
+  player.dir = "down";
   selectedChest = null;
+  particles.length = 0;
+  for (const k in chestAnim) delete chestAnim[k];
+  game = createGameState(dungeon, { now: performance.now() });
+  document.getElementById("winOverlay").style.display = "none";
   renderLegend();
+  updateHud();
   return dungeon;
+}
+
+function restartGame() {
+  if (!dungeon) return;
+  dungeon.chests.forEach(function (c) { c.opened = false; });
+  for (const k in chestAnim) delete chestAnim[k];
+  particles.length = 0;
+  player.x = dungeon.spawn.x;
+  player.y = dungeon.spawn.y;
+  game = createGameState(dungeon, { now: performance.now() });
+  document.getElementById("winOverlay").style.display = "none";
+  updateHud();
+  toast("↻ 新的一局开始！集齐 60% 宝箱，冲向传送门 🌀");
 }
 
 function renderStats(chips) {
@@ -419,13 +728,18 @@ function renderLegend() {
     const key = c.ext || "(no ext)";
     if (!seen[key]) seen[key] = c.color;
   });
+  const LANG_NAMES = { js:"JavaScript", ts:"TypeScript", py:"Python", rb:"Ruby",
+    go:"Go", rs:"Rust", java:"Java", c:"C", cpp:"C++", cs:"C#", php:"PHP",
+    swift:"Swift", kt:"Kotlin", html:"HTML", css:"CSS", json:"JSON",
+    yml:"YAML", yaml:"YAML", toml:"TOML", md:"Markdown", sh:"Shell",
+    png:"Image", jpg:"Image", svg:"SVG", mp3:"Audio", mp4:"Video" };
   Object.keys(seen).sort().slice(0, 24).forEach(function (ext) {
     const span = document.createElement("span");
     const dot = document.createElement("i");
     dot.className = "dot";
     dot.style.background = seen[ext];
     span.appendChild(dot);
-    span.appendChild(document.createTextNode(ext));
+    span.appendChild(document.createTextNode((LANG_NAMES[ext] || ext) + " ." + ext));
     legendEl.appendChild(span);
   });
 }
@@ -462,11 +776,13 @@ function showChest(chest) {
 /* ---------------- Loading: demo + GitHub API ---------------- */
 function loadDemo() {
   currentRepo = null;
-  const d = setDungeon(mockTree(), "repodungeon-demo", "demo-castle");
+  currentStars = null;
+  const d = setDungeon(mockTree(), "repodungeon-demo", "demo-castle", 128);
   renderStats([
     ["🎮 模式 Mode", "离线演示 Demo"],
     ["🏠 房间 Rooms", String(d.rooms.length)],
-    ["📦 宝箱 Chests", String(d.chests.length)]
+    ["📦 宝箱 Chests", String(d.chests.length)],
+    ["👹 怪物 Monsters", String(d.monsters.length) + "（128 issues）"]
   ]);
   setStatus("离线演示地牢已生成（假数据，无需网络）。输入 owner/repo 可以探索真实仓库。\n" +
     "Demo dungeon ready (mock data). Enter owner/repo to explore a real repo.");
@@ -503,12 +819,14 @@ async function loadRepo(rawInput) {
   }
   inputEl.value = parsed.full;
   setStatus("正在打开 " + parsed.full + " 的地牢大门… Loading…");
+  setLoadProgress(15);
   const headers = { "Accept": "application/vnd.github+json" };
   try {
     const repoRes = await fetch(
       "https://api.github.com/repos/" + parsed.owner + "/" + parsed.repo,
       { headers: headers });
-    if (!repoRes.ok) { setStatus(apiErrorMessage(repoRes, parsed.full), "error"); return; }
+    if (!repoRes.ok) { setLoadProgress(null); setStatus(apiErrorMessage(repoRes, parsed.full), "error"); return; }
+    setLoadProgress(45);
     const repo = await repoRes.json();
     const branch = repo.default_branch || "main";
 
@@ -516,18 +834,24 @@ async function loadRepo(rawInput) {
       "https://api.github.com/repos/" + parsed.owner + "/" + parsed.repo +
       "/git/trees/" + encodeURIComponent(branch) + "?recursive=1",
       { headers: headers });
-    if (!treeRes.ok) { setStatus(apiErrorMessage(treeRes, parsed.full), "error"); return; }
+    if (!treeRes.ok) { setLoadProgress(null); setStatus(apiErrorMessage(treeRes, parsed.full), "error"); return; }
+    setLoadProgress(80);
     const treeData = await treeRes.json();
     const items = Array.isArray(treeData.tree) ? treeData.tree : [];
 
     currentRepo = parsed.full;
-    const d = setDungeon(items, parsed.full, parsed.repo);
+    currentStars = typeof repo.stargazers_count === "number" ? repo.stargazers_count : null;
+    const d = setDungeon(items, parsed.full, parsed.repo, repo.open_issues_count || 0);
+    setLoadProgress(100);
+    setTimeout(function () { setLoadProgress(null); }, 450);
     renderStats([
       ["🏰 仓库 Repo", parsed.full],
       ["⭐ Stars", String(repo.stargazers_count != null ? repo.stargazers_count : "—")],
       ["🍴 Forks", String(repo.forks_count != null ? repo.forks_count : "—")],
       ["🏠 房间 Rooms", d.rooms.length + " / " + (d.totalFolders + 1)],
-      ["📦 宝箱 Chests", d.chests.length + " / " + d.totalFiles]
+      ["📦 宝箱 Chests", d.chests.length + " / " + d.totalFiles],
+      ["👹 怪物 Monsters", String(d.monsters.length) +
+        "（" + (repo.open_issues_count || 0) + " issues）"]
     ]);
 
     const notes = [];
@@ -552,6 +876,7 @@ async function loadRepo(rawInput) {
       window.history.replaceState(null, "", url.toString());
     } catch (e) { /* file:// etc. — sharing just won't update */ }
   } catch (err) {
+    setLoadProgress(null);
     setStatus("网络请求失败（" + (err && err.message ? err.message : err) +
       "）。检查网络，或先玩离线演示。\nNetwork failed. Check your connection, or try the demo.", "error");
   }
@@ -602,8 +927,9 @@ document.querySelectorAll(".dpad button").forEach(function (btn) {
   btn.addEventListener("pointercancel", off);
 });
 
+const joyVec = { x: 0, y: 0 };
 function stepPlayer(dt) {
-  let dx = 0, dy = 0;
+  let dx = joyVec.x, dy = joyVec.y;
   if (keys.left) dx -= 1;
   if (keys.right) dx += 1;
   if (keys.up) dy -= 1;
@@ -619,6 +945,121 @@ function stepPlayer(dt) {
   player.dir = Math.abs(dx) > Math.abs(dy)
     ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down");
   player.frame += dt * 8;
+  const nowMs = performance.now();
+  if (nowMs - stepSoundAt > 260) { stepSoundAt = nowMs; sfx.step(); }
+}
+
+/* ---- Game interactions: chests, monsters, portal ---- */
+function burst(x, y, color, n) {
+  for (let i = 0; i < (n || 14); i++) {
+    const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 110;
+    particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+      life: 0.7 + Math.random() * 0.4, color: color });
+  }
+}
+
+function openChest(c, now) {
+  const res = collectChest(game, c.id);
+  if (!res.opened) return;
+  c.opened = true;
+  chestAnim[c.id] = now;
+  burst(c.x + c.w / 2, c.y, c.color, 16);
+  sfx.chest();
+  showChest(c);
+  const prog = gameProgress(game);
+  if (res.portalJustOpened) {
+    sfx.portal();
+    toast("🌀 传送门已开启！去最远的房间进入传送门通关！", 4200);
+  } else {
+    toast("📦 开箱 " + prog.opened + "/" + prog.required + " · " + c.name, 1800);
+  }
+  updateHud(now);
+}
+
+function stepGame(dt, now) {
+  if (!dungeon || !game || game.won) return;
+  // Monsters wander around their spawn point.
+  dungeon.monsters.forEach(function (m, i) {
+    m.phase += dt * 0.9;
+    m.drawX = m.x + Math.sin(m.phase + i) * 26;
+    m.drawY = m.y + Math.cos(m.phase * 1.3 + i * 2) * 18;
+  });
+  if (game.dead) return;
+  // Walk-over chest opening.
+  for (const c of dungeon.chests) {
+    if (!c.opened &&
+        Math.hypot(player.x - (c.x + c.w / 2), player.y - (c.y + c.h / 2)) < 34) {
+      openChest(c, now);
+    }
+  }
+  // Monster touch = damage + knockback.
+  for (const m of dungeon.monsters) {
+    const mx = m.drawX != null ? m.drawX : m.x;
+    const my = m.drawY != null ? m.drawY : m.y;
+    if (Math.hypot(player.x - mx, player.y - my) < 30) {
+      const res = hitMonster(game, now);
+      if (res.hurt) {
+        sfx.hurt();
+        burst(player.x, player.y - 10, "#ff7a7a", 10);
+        const ang = Math.atan2(player.y - my, player.x - mx);
+        const kx = player.x + Math.cos(ang) * 46;
+        const ky = player.y + Math.sin(ang) * 46;
+        if (walkable(kx, player.y)) player.x = kx;
+        if (walkable(player.x, ky)) player.y = ky;
+        if (res.dead) {
+          sfx.dead();
+          toast("💀 你被 issue 怪物淹没了……点「重开」再来一局！", 6000);
+        } else {
+          toast("👹 被怪物咬了一口！剩余生命 " + game.hp + "/" + game.maxHp, 2200);
+        }
+        updateHud(now);
+      }
+      break;
+    }
+  }
+  // Portal entry.
+  const portal = dungeon.portal;
+  if (portal && Math.hypot(player.x - portal.x, player.y - portal.y) < 36) {
+    if (portalIsOpen(game)) {
+      const res = enterPortal(game, now);
+      if (res.won && !res.already) {
+        sfx.win();
+        burst(portal.x, portal.y - 20, "#f5c542", 40);
+        showWin();
+        updateHud(now);
+      }
+    } else if (!stepGame.portalHintAt || now - stepGame.portalHintAt > 4000) {
+      stepGame.portalHintAt = now;
+      const prog = gameProgress(game);
+      toast("🌀 传送门还没开：还差 " + (prog.required - prog.opened) + " 个宝箱", 2600);
+    }
+  }
+  // Particles.
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.life -= dt;
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 260 * dt;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function showWin() {
+  const el = document.getElementById("winStats");
+  el.innerHTML = "";
+  const lines = [
+    "🏰 仓库：" + (currentRepo || "离线演示 Demo") +
+      (currentStars != null ? "　⭐ " + currentStars : ""),
+    "📦 开箱：" + game.openedCount + " / " + game.totalChests,
+    "⏱ 用时：" + formatDuration(elapsedMs(game)),
+    "❤️ 剩余生命：" + game.hp + " / " + game.maxHp +
+      "　👹 被咬：" + game.monsterHits + " 次"
+  ];
+  lines.forEach(function (line) {
+    const div = document.createElement("div");
+    div.textContent = line;
+    el.appendChild(div);
+  });
+  document.getElementById("winOverlay").style.display = "flex";
 }
 
 /* ---------------- Rendering ---------------- */
@@ -633,27 +1074,124 @@ function camera() {
   return { x: x, y: y };
 }
 
-function drawChest(c, sx, sy) {
-  // Pixel chest: wooden body, darker lid band, coloured gem = extension.
-  ctx.fillStyle = "#000";
-  ctx.fillRect(sx + 2, sy + c.h - 2, c.w - 2, 4);
+function drawChest(c, sx, sy, now) {
+  // Pixel chest: wooden body, lid flips open with a bounce once opened.
+  const openedAt = chestAnim[c.id];
+  const t = c.opened && openedAt != null
+    ? Math.min(1, ((now || 0) - openedAt) / 380) : (c.opened ? 1 : 0);
+  const bounce = t > 0 && t < 1 ? Math.sin(t * Math.PI) * 6 : 0;
+  ctx.fillStyle = "rgba(0,0,0,.5)";
+  ctx.fillRect(sx + 2, sy + c.h - 2, c.w - 2, 5);
+  if (c.opened) {
+    // Golden glow spilling out.
+    const glow = ctx.createRadialGradient(sx + c.w/2, sy + 6, 2, sx + c.w/2, sy + 6, 34);
+    glow.addColorStop(0, "rgba(245,197,66,.55)");
+    glow.addColorStop(1, "rgba(245,197,66,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(sx - 22, sy - 28, c.w + 44, c.h + 40);
+  }
   ctx.fillStyle = "#8a5a2a";
   ctx.fillRect(sx, sy + 6, c.w, c.h - 6);
-  ctx.fillStyle = "#a86f36";
-  ctx.fillRect(sx, sy, c.w, 8);
-  ctx.fillStyle = "#5e3c18";
-  ctx.fillRect(sx, sy + 7, c.w, 3);
-  ctx.fillRect(sx + 3, sy, 3, c.h);
-  ctx.fillRect(sx + c.w - 6, sy, 3, c.h);
-  ctx.fillStyle = c.color;
-  ctx.fillRect(sx + c.w / 2 - 4, sy + 8, 8, 8);
-  ctx.fillStyle = "rgba(255,255,255,.75)";
-  ctx.fillRect(sx + c.w / 2 - 2, sy + 9, 3, 3);
+  ctx.fillStyle = "#6e451f";
+  ctx.fillRect(sx + 3, sy + 6, 3, c.h - 6);
+  ctx.fillRect(sx + c.w - 6, sy + 6, 3, c.h - 6);
+  if (c.opened) {
+    ctx.fillStyle = "#f5c542";           // treasure inside
+    ctx.fillRect(sx + 4, sy + 4, c.w - 8, 6);
+    ctx.fillStyle = "#fff3b0";
+    ctx.fillRect(sx + 7, sy + 5, 4, 3);
+    ctx.fillRect(sx + c.w - 12, sy + 5, 4, 3);
+    // Lid rotated up (drawn as a raised slab behind).
+    const lidH = Math.round(4 + t * 12);
+    ctx.fillStyle = "#a86f36";
+    ctx.fillRect(sx - 1, sy + 4 - lidH - bounce, c.w + 2, lidH);
+    ctx.fillStyle = "#5e3c18";
+    ctx.fillRect(sx - 1, sy + 4 - bounce, c.w + 2, 3);
+  } else {
+    ctx.fillStyle = "#a86f36";
+    ctx.fillRect(sx, sy, c.w, 8);
+    ctx.fillStyle = "#5e3c18";
+    ctx.fillRect(sx, sy + 7, c.w, 3);
+    ctx.fillRect(sx + 3, sy, 3, c.h);
+    ctx.fillRect(sx + c.w - 6, sy, 3, c.h);
+    ctx.fillStyle = c.color;             // gem = file extension
+    ctx.fillRect(sx + c.w / 2 - 4, sy + 8, 8, 8);
+    ctx.fillStyle = "rgba(255,255,255,.8)";
+    ctx.fillRect(sx + c.w / 2 - 2, sy + 9, 3, 3);
+  }
   if (selectedChest === c) {
     ctx.strokeStyle = "#f5c542";
     ctx.lineWidth = 3;
     ctx.strokeRect(sx - 4, sy - 4, c.w + 8, c.h + 8);
   }
+}
+
+function drawMonster(m, sx, sy, now) {
+  const hop = Math.abs(Math.sin((now || 0) / 240 + m.id * 1.7)) * 5;
+  const x = Math.round(sx - 13), y = Math.round(sy - 20 - hop);
+  ctx.fillStyle = "rgba(0,0,0,.5)";
+  ctx.fillRect(x + 3, y + 26 + hop, 20, 5);
+  ctx.fillStyle = "#7a2a8a";             // slime body
+  ctx.fillRect(x + 2, y + 8, 22, 18);
+  ctx.fillRect(x + 6, y + 2, 14, 8);
+  ctx.fillStyle = "#9a3ab0";
+  ctx.fillRect(x + 5, y + 6, 8, 5);
+  ctx.fillStyle = "#e8d8ff";             // horns
+  ctx.fillRect(x + 1, y, 4, 7);
+  ctx.fillRect(x + 21, y, 4, 7);
+  ctx.fillStyle = "#fff";                // angry eyes
+  ctx.fillRect(x + 6, y + 12, 5, 5);
+  ctx.fillRect(x + 16, y + 12, 5, 5);
+  ctx.fillStyle = "#14101f";
+  ctx.fillRect(x + 8, y + 14, 3, 3);
+  ctx.fillRect(x + 17, y + 14, 3, 3);
+  ctx.fillRect(x + 5, y + 10, 6, 2);     // brows
+  ctx.fillRect(x + 15, y + 10, 6, 2);
+  ctx.fillStyle = "#fff";                // fangs
+  ctx.fillRect(x + 8, y + 21, 3, 4);
+  ctx.fillRect(x + 16, y + 21, 3, 4);
+}
+
+function drawPortal(sx, sy, now) {
+  const open = game && portalIsOpen(game);
+  const pulse = 1 + Math.sin((now || 0) / 300) * 0.06;
+  const w = 44 * pulse, h = 62 * pulse;
+  const x = sx - w / 2, y = sy - h + 14;
+  const grad = ctx.createRadialGradient(sx, sy - 18, 4, sx, sy - 18, 52);
+  grad.addColorStop(0, open ? "rgba(126,224,255,.75)" : "rgba(120,110,160,.4)");
+  grad.addColorStop(1, "rgba(80,60,180,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(sx - 56, sy - 84, 112, 112);
+  // Stone arch.
+  ctx.fillStyle = "#4a4170";
+  ctx.fillRect(x - 6, y, 8, h);
+  ctx.fillRect(x + w - 2, y, 8, h);
+  ctx.fillRect(x - 6, y - 8, w + 12, 10);
+  ctx.fillStyle = "#655a96";
+  ctx.fillRect(x - 6, y - 8, w + 12, 4);
+  // Swirling interior.
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(sx, sy - 18, w / 2 - 4, h / 2 - 4, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = open ? "#1c3a6e" : "#241c42";
+  ctx.fillRect(x, y, w, h);
+  for (let i = 0; i < 3; i++) {
+    ctx.strokeStyle = open
+      ? "rgba(126,224,255," + (0.85 - i * 0.25) + ")"
+      : "rgba(150,140,190," + (0.5 - i * 0.13) + ")";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy - 18, (w / 2 - 8) * (1 - i * 0.26),
+      (h / 2 - 8) * (1 - i * 0.26), ((now || 0) / 700 + i) % Math.PI, 0, Math.PI * 1.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.font = "bold 12px ui-monospace, monospace";
+  ctx.textAlign = "center";
+  ctx.fillStyle = open ? "#7ee0ff" : "#a99fc4";
+  ctx.fillText(open ? "🌀 出口 EXIT" : "🔒 出口 EXIT", sx, y - 16);
+  ctx.textAlign = "left";
 }
 
 function drawPlayer(sx, sy) {
@@ -675,6 +1213,12 @@ function drawPlayer(sx, sy) {
     ctx.fillRect(x + 7 + ex, y + 8, 2, 3);
     ctx.fillRect(x + 12 + ex, y + 8, 2, 3);
   }
+  if (player.moving) {                  // walking legs
+    const leg = Math.sin(player.frame * 2) > 0 ? 3 : -3;
+    ctx.fillStyle = "#2a2a4a";
+    ctx.fillRect(x + 5, y + 24, 5, 5 + leg);
+    ctx.fillRect(x + 11, y + 24, 5, 5 - leg);
+  }
   ctx.fillStyle = "#f5c542";            // lantern
   const lx = player.dir === "left" ? x - 5 : x + 18;
   ctx.fillRect(lx, y + 14, 6, 8);
@@ -682,7 +1226,7 @@ function drawPlayer(sx, sy) {
   ctx.fillRect(lx + 1, y + 16, 4, 4);
 }
 
-function draw() {
+function draw(now) {
   ctx.fillStyle = "#080612";
   ctx.fillRect(0, 0, viewW, viewH);
   if (!dungeon) return;
@@ -710,6 +1254,8 @@ function draw() {
     const sx = room.x - cam.x, sy = room.y - cam.y;
     if (sx + room.w < -40 || sy + room.h < -40 ||
         sx > viewW + 40 || sy > viewH + 40) return;
+    ctx.fillStyle = "rgba(0,0,0,.55)";   // wall drop shadow
+    ctx.fillRect(sx - 2, sy + 4, room.w + 12, room.h + 12);
     ctx.fillStyle = "#171233";
     ctx.fillRect(sx - 6, sy - 6, room.w + 12, room.h + 12);
     // Checker floor tiles.
@@ -718,6 +1264,16 @@ function draw() {
         ctx.fillStyle = ((tx + ty) / 24) % 2 === 0 ? "#2a2150" : "#251d47";
         ctx.fillRect(sx + tx, sy + ty,
           Math.min(24, room.w - tx), Math.min(24, room.h - ty));
+        // Seeded stone speckles / cracks for floor texture.
+        const speck = hashString(room.path + ":" + tx + "," + ty) % 7;
+        if (speck === 0) {
+          ctx.fillStyle = "rgba(0,0,0,.28)";
+          ctx.fillRect(sx + tx + 5, sy + ty + 14, 9, 3);
+          ctx.fillRect(sx + tx + 11, sy + ty + 17, 3, 5);
+        } else if (speck === 3) {
+          ctx.fillStyle = "rgba(255,255,255,.06)";
+          ctx.fillRect(sx + tx + 14, sy + ty + 6, 5, 5);
+        }
       }
     }
     ctx.strokeStyle = "#574a8a";
@@ -737,21 +1293,68 @@ function draw() {
       label = label.slice(0, -2);
     }
     ctx.fillText(label, sx + 10, sy + 20);
+    // Flickering corner torches.
+    [sx + 8, sx + room.w - 14].forEach(function (tx2, ti) {
+      const flick = Math.sin((now || 0) / 130 + ti * 2.4 + room.x) * 2;
+      ctx.fillStyle = "#5e3c18";
+      ctx.fillRect(tx2 + 2, sy + 38, 3, 9);
+      ctx.fillStyle = "#ff9a3c";
+      ctx.fillRect(tx2, sy + 30 + flick * 0.4, 7, 9);
+      ctx.fillStyle = "#fff3b0";
+      ctx.fillRect(tx2 + 2, sy + 32 + flick * 0.4, 3, 5);
+    });
   });
 
   // Chests (only those in view).
   dungeon.chests.forEach(function (c) {
     const sx = c.x - cam.x, sy = c.y - cam.y;
-    if (sx < -40 || sy < -40 || sx > viewW + 40 || sy > viewH + 40) return;
-    drawChest(c, sx, sy);
+    if (sx < -60 || sy < -60 || sx > viewW + 60 || sy > viewH + 60) return;
+    drawChest(c, sx, sy, now);
+  });
+
+  if (dungeon.portal) {
+    drawPortal(dungeon.portal.x - cam.x, dungeon.portal.y - cam.y, now);
+  }
+  (dungeon.monsters || []).forEach(function (m) {
+    const mx = (m.drawX != null ? m.drawX : m.x) - cam.x;
+    const my = (m.drawY != null ? m.drawY : m.y) - cam.y;
+    if (mx < -50 || my < -50 || mx > viewW + 50 || my > viewH + 50) return;
+    drawMonster(m, mx, my, now);
   });
 
   drawPlayer(player.x - cam.x, player.y - cam.y);
+
+  // Particles above everything in-world.
+  particles.forEach(function (pt) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, pt.life));
+    ctx.fillStyle = pt.color;
+    ctx.fillRect(pt.x - cam.x - 3, pt.y - cam.y - 3, 6, 6);
+  });
+  ctx.globalAlpha = 1;
+
+  if (fogOn) drawFog(cam);
   drawMinimap(cam);
 }
 
+function drawFog(cam) {
+  const px = player.x - cam.x, py = player.y - cam.y;
+  const radius = Math.min(viewW, viewH) * 0.52 + 90;
+  const grad = ctx.createRadialGradient(px, py, radius * 0.32, px, py, radius);
+  grad.addColorStop(0, "rgba(4,2,10,0)");
+  grad.addColorStop(0.72, "rgba(4,2,10,.42)");
+  grad.addColorStop(1, "rgba(4,2,10,.93)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, viewW, viewH);
+  // Lantern warm tint near the player.
+  const warm = ctx.createRadialGradient(px, py, 6, px, py, 150);
+  warm.addColorStop(0, "rgba(245,197,66,.16)");
+  warm.addColorStop(1, "rgba(245,197,66,0)");
+  ctx.fillStyle = warm;
+  ctx.fillRect(px - 150, py - 150, 300, 300);
+}
+
 function drawMinimap(cam) {
-  if (!dungeon || dungeon.width <= viewW && dungeon.height <= viewH) return;
+  if (!dungeon) return;
   const mw = 150;
   const scale = mw / dungeon.width;
   const mh = Math.max(40, dungeon.height * scale);
@@ -767,6 +1370,19 @@ function drawMinimap(cam) {
   ctx.lineWidth = 1;
   ctx.strokeRect(ox + cam.x * scale, oy + cam.y * scale,
     viewW * scale, viewH * scale);
+  dungeon.chests.forEach(function (c) {
+    if (!c.opened) return;
+    ctx.fillStyle = "#f5c542";
+    ctx.fillRect(ox + c.x * scale, oy + c.y * scale, 2, 2);
+  });
+  (dungeon.monsters || []).forEach(function (m) {
+    ctx.fillStyle = "#ff7a7a";
+    ctx.fillRect(ox + m.x * scale - 1, oy + m.y * scale - 1, 3, 3);
+  });
+  if (dungeon.portal) {
+    ctx.fillStyle = game && portalIsOpen(game) ? "#7ee0ff" : "#8a7ab8";
+    ctx.fillRect(ox + dungeon.portal.x * scale - 3, oy + dungeon.portal.y * scale - 3, 7, 7);
+  }
   ctx.fillStyle = "#7ee08a";
   ctx.fillRect(ox + player.x * scale - 2, oy + player.y * scale - 2, 5, 5);
 }
@@ -776,7 +1392,9 @@ function loop(ts) {
   const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
   lastTs = ts;
   stepPlayer(dt);
-  draw();
+  stepGame(dt, ts);
+  if (game && !game.won) updateHud(ts);
+  draw(ts);
   requestAnimationFrame(loop);
 }
 
@@ -792,7 +1410,7 @@ canvas.addEventListener("click", function (e) {
     const d = Math.hypot(wx - (c.x + c.w / 2), wy - (c.y + c.h / 2));
     if (d < bestDist) { bestDist = d; best = c; }
   });
-  if (best) showChest(best);
+  if (best) { showChest(best); if (!best.opened) openChest(best, performance.now()); }
 });
 
 /* ---------------- Wire up controls ---------------- */
@@ -807,6 +1425,94 @@ document.getElementById("exampleBtn").addEventListener("click", function () {
   loadRepo("manwcismo/langbridge");
 });
 document.getElementById("mockBtn").addEventListener("click", loadDemo);
+document.querySelectorAll("[data-preset]").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    const repo = btn.getAttribute("data-preset");
+    inputEl.value = repo;
+    loadRepo(repo);
+  });
+});
+document.getElementById("randomBtn").addEventListener("click", function () {
+  const repo = pickRandomRepo(Math.random, currentRepo);
+  inputEl.value = repo;
+  toast("🎲 随机抽中地牢：" + repo);
+  loadRepo(repo);
+});
+document.getElementById("restartBtn").addEventListener("click", restartGame);
+
+const fogBtn = document.getElementById("fogBtn");
+const soundBtn = document.getElementById("soundBtn");
+function syncToggles() {
+  fogBtn.setAttribute("aria-pressed", String(fogOn));
+  fogBtn.textContent = fogOn ? "🌫 迷雾开 Fog on" : "☀ 迷雾关 Fog off";
+  soundBtn.setAttribute("aria-pressed", String(soundOn));
+  soundBtn.textContent = soundOn ? "🔊 音效开 Sound on" : "🔇 静音 Muted";
+}
+fogBtn.addEventListener("click", function () {
+  fogOn = !fogOn;
+  try { localStorage.setItem("repodungeon-fog", fogOn ? "on" : "off"); } catch (e) {}
+  syncToggles();
+});
+soundBtn.addEventListener("click", function () {
+  soundOn = !soundOn;
+  try { localStorage.setItem("repodungeon-sound", soundOn ? "on" : "off"); } catch (e) {}
+  syncToggles();
+  if (soundOn) sfx.chest();
+});
+syncToggles();
+
+document.getElementById("winAgainBtn").addEventListener("click", restartGame);
+document.getElementById("winCloseBtn").addEventListener("click", function () {
+  document.getElementById("winOverlay").style.display = "none";
+});
+document.getElementById("winShareBtn").addEventListener("click", async function () {
+  const text = winShareText(game, currentRepo, currentStars);
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("📋 通关文案已复制，去分享吧！");
+  } catch (e) {
+    setStatus("复制这段文案分享 Copy this:\n" + text);
+  }
+});
+
+/* ---- Virtual joystick (mobile) ---- */
+(function () {
+  const joy = document.getElementById("joystick");
+  const knob = document.getElementById("joyKnob");
+  let activeId = null;
+  function setKnob(dx, dy) {
+    knob.style.transform = "translate(" + dx + "px," + dy + "px)";
+  }
+  function handle(e) {
+    const rect = joy.getBoundingClientRect();
+    let dx = e.clientX - (rect.left + rect.width / 2);
+    let dy = e.clientY - (rect.top + rect.height / 2);
+    const max = rect.width / 2 - 8;
+    const len = Math.hypot(dx, dy);
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    setKnob(dx, dy);
+    const dead = 8;
+    joyVec.x = Math.abs(dx) < dead ? 0 : dx / max;
+    joyVec.y = Math.abs(dy) < dead ? 0 : dy / max;
+  }
+  joy.addEventListener("pointerdown", function (e) {
+    activeId = e.pointerId;
+    joy.setPointerCapture(activeId);
+    handle(e);
+    e.preventDefault();
+  });
+  joy.addEventListener("pointermove", function (e) {
+    if (e.pointerId === activeId) handle(e);
+  });
+  function end(e) {
+    if (e.pointerId !== activeId) return;
+    activeId = null;
+    joyVec.x = 0; joyVec.y = 0;
+    setKnob(0, 0);
+  }
+  joy.addEventListener("pointerup", end);
+  joy.addEventListener("pointercancel", end);
+})();
 document.getElementById("shareBtn").addEventListener("click", async function () {
   const repo = parseRepoInput(inputEl.value);
   const base = window.location.href.split(/[?#]/)[0];

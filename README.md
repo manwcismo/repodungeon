@@ -10,6 +10,38 @@ Zero dependencies, pure front-end — one HTML file, Canvas rendering,
 data from the public GitHub API. 零依赖纯前端，一个 HTML 文件，
 Canvas 渲染，数据来自 GitHub 公开 API。
 
+**🎮 Play online 在线游玩：<https://manwcismo.github.io/repodungeon/>**
+
+![RepoDungeon gameplay](docs/demo.png)
+
+> Screenshot: HUD with HP / timer / chest progress, fog of war,
+> issue monsters, exit portal and minimap.
+> 截图：生命/计时/开箱进度 HUD、战争迷雾、issue 怪物、出口传送门与小地图。
+
+## How to play · 玩法
+
+1. Enter `owner/repo`, tap a famous preset (torvalds/linux,
+   facebook/react, microsoft/vscode), or roll a random repo.
+   输入仓库、点著名预设，或随机抽一个仓库。
+2. Walk with `WASD` / arrow keys (virtual joystick on mobile).
+   Walking over a chest opens it — collect **60% of all chests**
+   to unlock the exit portal in the farthest room.
+   WASD/方向键移动（手机虚拟摇杆），走近宝箱自动开箱，
+   集齐 **60% 宝箱**开启最远房间里的出口传送门。
+3. 👹 Monsters are generated from the repo's **open issues**
+   (more issues, more monsters, capped at 24). Touching one
+   costs 1 HP (you have 5) with knockback and brief invulnerability.
+   怪物由仓库 **open issues** 生成（越多怪越多，上限24只），
+   碰到扣1点生命（共5点）并击退。
+4. Step into the portal to clear the dungeon: the results screen
+   shows time, chests opened, remaining HP and the repo's stars,
+   with one-click copy of a share message.
+   进入传送门通关结算：用时、开箱数、剩余生命、仓库 star，
+   通关文案一键复制分享。
+5. Fog of war and synthesized sound effects (WebAudio, no assets)
+   can be toggled; settings are remembered.
+   战争迷雾与合成音效（WebAudio，无外部资源）可开关并记住设置。
+
 ## Features · 功能
 
 - 🏰 Enter `owner/repo` (or paste a GitHub repo URL) and the directory
@@ -22,15 +54,21 @@ Canvas 渲染，数据来自 GitHub 公开 API。
 - ⭐🍴 Star and fork counts shown for the loaded repo.
   显示仓库的 star / fork 数。
 - 🕹 Move the little adventurer with `WASD` / arrow keys (simplified
-  wall collision; corridors connect parent/child folders). Touch
-  D-pad on mobile. `WASD`/方向键移动小人（简化碰撞，走廊连接父子
-  文件夹）；移动端有触摸方向按钮。
+  wall collision; corridors connect parent/child folders). Virtual
+  joystick on mobile, animated facing/walking, chest-opening
+  animation with particles. `WASD`/方向键移动小人（简化碰撞，
+  走廊连接父子文件夹）；移动端虚拟摇杆，角色朝向/走路动画，
+  开箱动画带粒子。
 - 🔗 Shareable links: `?repo=owner/repo` auto-loads that dungeon.
   分享链接带 `?repo=owner/repo` 参数，打开自动加载。
-- 🎮 Built-in example button (`manwcismo/langbridge`) and an offline
-  mock demo mode that works with no network at all.
-  内置示例按钮（`manwcismo/langbridge`）和离线 mock 演示模式，
-  没网络也能玩。
+- 🎮 Famous-repo presets (torvalds/linux, facebook/react,
+  microsoft/vscode), a random-repo button, and an offline mock
+  demo mode that works with no network at all.
+  著名仓库预设、随机仓库按钮和离线 mock 演示模式，没网络也能玩。
+- 🌫 Fog of war with lantern glow, minimap (player / opened chests /
+  monsters / portal), loading progress bar, toast notifications.
+  战争迷雾+提灯光晕、小地图（玩家/已开宝箱/怪物/传送门）、
+  加载进度条与浮动提示。
 - 🧭 Deterministic layout: the same repo always generates the same
   dungeon (seeded RNG), rooms never overlap, plus a minimap for
   large maps. 布局确定性生成（种子随机），同仓库每次地图相同，
@@ -43,17 +81,16 @@ Canvas 渲染，数据来自 GitHub 公开 API。
 
 ### Online (GitHub Pages) · 在线
 
-Publish the `docs/` folder with GitHub Pages
-(Settings → Pages → Deploy from a branch → `main` / `/docs`),
-then open the page and type a repo, e.g.:
+Live at **<https://manwcismo.github.io/repodungeon/>** — or jump
+straight into a repo dungeon:
 
 ```
-https://<your-name>.github.io/repodungeon/?repo=manwcismo/langbridge
+https://manwcismo.github.io/repodungeon/?repo=torvalds/linux
 ```
 
-把 `docs/` 目录用 GitHub Pages 发布（Settings → Pages →
-Deploy from a branch → `main` / `/docs`），打开页面输入仓库即可，
-也可以直接用上面的 `?repo=` 链接分享。
+在线演示已上线（见上），也可以用 `?repo=` 链接直达某个仓库地牢。
+自行部署：把 `docs/` 目录用 GitHub Pages 发布
+（Settings → Pages → Deploy from a branch → `main` / `/docs`）。
 
 ### Local · 本地
 
@@ -76,13 +113,15 @@ python3 -m http.server 8000
 node tests/test_dungeon.js
 ```
 
-The tests extract the pure dungeon-generation core from
-`docs/index.html` and verify it against mock tree data: room/chest
-counts, chest-to-room assignment, deterministic layout, non-overlapping
-rooms, and the render caps for huge repos.
+The tests extract the pure core from `docs/index.html` and verify it
+against mock tree data: room/chest counts, deterministic layout,
+non-overlapping rooms, render caps, monster scaling from open
+issues, portal placement, chest collection / win判定, damage
+cooldown and death, share text, and preset/random repo picking.
 
-测试会从 `docs/index.html` 抽出纯地牢生成逻辑，用 mock 目录树验证
-房间/宝箱数量、宝箱归属、布局确定性、房间不重叠和大仓库渲染上限。
+测试会从 `docs/index.html` 抽出纯逻辑核心，用 mock 目录树验证
+房间/宝箱、布局确定性、渲染上限、怪物随 issues 生成、传送门位置、
+开箱收集与通关判定、受伤冷却与死亡、分享文案、预设/随机仓库。
 
 ## How it works · 原理
 
@@ -129,10 +168,16 @@ repodungeon/
 ├── LICENSE
 ├── docs/
 │   ├── index.html    # the whole app (GitHub Pages root)
+│   ├── demo.png      # gameplay screenshot
 │   └── .nojekyll
 └── tests/
     └── test_dungeon.js
 ```
+
+## Contact · 联系
+
+Project contact 项目联系邮箱：
+[lin50502400@muse.ai](mailto:lin50502400@muse.ai)
 
 ## License · 许可证
 
