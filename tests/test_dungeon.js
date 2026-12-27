@@ -330,4 +330,50 @@ check("index.html wires the v2 game features", () => {
   }
 });
 
+check("parseRepoInput handles URL sub-paths and SSH, rejects bad owners", () => {
+  assert.strictEqual(
+    parseRepoInput("https://github.com/manwcismo/langbridge/tree/main/src").full,
+    "manwcismo/langbridge");
+  assert.strictEqual(
+    parseRepoInput("git@github.com:manwcismo/langbridge.git").full,
+    "manwcismo/langbridge");
+  assert.strictEqual(parseRepoInput("-bad/repo"), null);
+  assert.strictEqual(parseRepoInput("bad-/repo"), null);
+  assert.strictEqual(parseRepoInput("owner/.."), null);
+  assert.strictEqual(parseRepoInput("a/b/c"), null);  // plain input stays strict
+});
+
+check("duplicate tree rows do not create twin rooms/chests", () => {
+  const tree = mockTree().concat(mockTree());
+  const d = buildDungeon(tree, { seedString: "dup/repo" });
+  assert.strictEqual(d.rooms.length, 5);
+  assert.strictEqual(d.chests.length, 7);
+  assert.strictEqual(d.totalFiles, 7);
+});
+
+check("core guards reject junk numbers instead of corrupting state", () => {
+  const d = buildDungeon(mockTree(), { seedString: "a/b", openIssues: NaN });
+  assert.strictEqual(d.monsters.length, 0);
+  assert.strictEqual(d.openIssues, 0);
+  const g = createGameState(d, { now: 0 });
+  assert.strictEqual(collectChest(g, 999).opened, false);
+  assert.strictEqual(collectChest(g, -1).opened, false);
+  assert.strictEqual(collectChest(g, 1.5).opened, false);
+  assert.strictEqual(g.openedCount, 0);
+  assert.strictEqual(hitMonster(g, NaN).hurt, false);
+  assert.strictEqual(g.hp, 5);
+  assert.strictEqual(healPlayer(g, -3), 5);
+  assert.strictEqual(formatDuration(NaN), "0:00");
+  assert.ok(PRESET_REPOS.includes(pickRandomRepo(() => -0.5, null)));
+});
+
+check("index.html guards load races, stuck keys and click-to-open", () => {
+  for (const needle of ["loadSeq", 'addEventListener("blur"',
+                        "Clicking only inspects", "open issues/PRs"]) {
+    assert.ok(html.includes(needle), "index.html should mention: " + needle);
+  }
+  assert.ok(!html.includes("if (!best.opened) openChest"),
+    "clicking a chest must not open it from across the map");
+});
+
 console.log("\nAll " + passed + " tests passed ✔");

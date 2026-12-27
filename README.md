@@ -48,13 +48,17 @@ Canvas 渲染，数据来自 GitHub 公开 API。
 
 ## Features · 功能
 
-- 🏰 Enter `owner/repo` (or paste a GitHub repo URL) and the directory
-  tree becomes a dungeon map.
-  输入 `owner/repo`（或粘贴 GitHub 仓库链接），目录树立刻变成地牢地图。
+- 🏰 Enter `owner/repo` (or paste a GitHub repo URL — sub-paths like
+  `/tree/main/...` and SSH clone URLs `git@github.com:owner/repo.git`
+  work too) and the directory tree becomes a dungeon map.
+  输入 `owner/repo`（或粘贴 GitHub 仓库链接，带 `/tree/main/...`
+  子路径、SSH 克隆地址也可以），目录树立刻变成地牢地图。
 - 📁 Folder = room, 📦 file = chest, coloured by file extension.
   文件夹=房间，文件=宝箱，按扩展名着色。
-- 🖱 Click a chest to see the file's name, size and path, with a link
-  back to GitHub. 点击宝箱查看名称 / 大小 / 路径，并可跳转 GitHub。
+- 🖱 Click a chest to inspect the file's name, size and path, with a
+  link back to GitHub (clicking only inspects — walk over a chest to
+  open it). 点击宝箱查看名称 / 大小 / 路径，并可跳转 GitHub
+  （点击只查看，走近才开箱）。
 - ⭐🍴 Star and fork counts shown for the loaded repo.
   显示仓库的 star / fork 数。
 - 🕹 Move the little adventurer with `WASD` / arrow keys (simplified
@@ -66,9 +70,11 @@ Canvas 渲染，数据来自 GitHub 公开 API。
 - 🔗 Shareable links: `?repo=owner/repo` auto-loads that dungeon.
   分享链接带 `?repo=owner/repo` 参数，打开自动加载。
 - 🎮 Famous-repo presets (torvalds/linux, facebook/react,
-  microsoft/vscode), a random-repo button, and an offline mock
-  demo mode that works with no network at all.
-  著名仓库预设、随机仓库按钮和离线 mock 演示模式，没网络也能玩。
+  microsoft/vscode, manwcismo/langbridge), a random-repo button
+  (draws from a small built-in list), and an offline mock demo mode
+  that works with no network at all.
+  著名仓库预设、随机仓库按钮（从内置小名单抽）和离线 mock
+  演示模式，没网络也能玩。
 - 🌫 Fog of war with lantern glow, minimap (player / opened chests /
   monsters / portal), loading progress bar, toast notifications.
   战争迷雾+提灯光晕、小地图（玩家/已开宝箱/怪物/传送门）、
@@ -163,6 +169,11 @@ cooldown and death, share text, and preset/random repo picking.
   只能在房间和走廊里走，不能穿墙。
 - Submodules and symlinks appear as ordinary chests (or not at all,
   depending on the API response). 子模块/符号链接按普通宝箱处理。
+- Monster count comes from the API's `open_issues_count`, which
+  counts open pull requests as well as issues.
+  怪物数来自 API 的 `open_issues_count`，它把 open PR 也算进去。
+- An empty repo (no files) has no chests and its portal starts open.
+  空仓库没有宝箱，传送门一开始就是开启的。
 
 ## Project layout · 文件结构
 
@@ -174,6 +185,8 @@ repodungeon/
 │   ├── index.html    # the whole app (GitHub Pages root)
 │   ├── demo.png      # gameplay screenshot
 │   └── .nojekyll
+├── promo/
+│   └── muse-avatar.jpg  # project contact avatar
 └── tests/
     └── test_dungeon.js
 ```
